@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "581918062716",
+    "project_id": "kaam-hub-master",
+    "storage_bucket": "kaam-hub-master.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:581918062716:android:e1897067bed6b6b3d271f9",
+        "android_client_info": {
+          "package_name": "com.kaamhub.kaamhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjbDTWT4GNoC8XP1RLMFNvu5DXuGNfCHg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
