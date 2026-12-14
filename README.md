@@ -1,17 +1,14 @@
-# kaamhub
+# KaamHub • کام ہب
 
-A new Flutter project.
+Verified Local Services & Home Maintenance Marketplace in Pakistan (Sahiwal, Lahore, Okara, Multan, Faisalabad).
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🚀 Key Features & Deployment
+- **Firebase Auth & Real-Time Mobile OTP Authentication**
+- **Cloud Firestore Database & Firebase Storage**
+- **Real-Time Customer ↔ Worker Live Chat (Text, Photos, Videos)**
+- **OpenFreeMap & CartoDB HD Retina Interactive Map**
+- **KaamHub Support Assistant AI Chatbot**
+- **Admin Verification Console & Document Inspection**
+- **24/7 Emergency Mode & 7-Day Guarantee Warranty**
+- **Urdu & English Multi-Language Localization**
+- **Vercel Web Production Deployment Ready**
