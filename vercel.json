@@ -1,12 +1,10 @@
 {
+  "buildCommand": "bash build.sh",
   "outputDirectory": "build/web",
-  "routes": [
+  "rewrites": [
     {
-      "handle": "filesystem"
-    },
-    {
-      "src": "/.*",
-      "dest": "/index.html"
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

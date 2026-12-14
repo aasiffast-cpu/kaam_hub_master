@@ -1,0 +1,7 @@
+flutter/
+.dart_tool/
+android/
+ios/
+windows/
+macos/
+linux/
