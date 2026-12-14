@@ -10,6 +10,8 @@ import '../../models/user_role.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/location_service.dart';
+import '../../services/firestore_request_service.dart';
+import '../../services/firestore_worker_service.dart';
 import '../../services/mock_request_service.dart';
 import '../../services/mock_worker_service.dart';
 
@@ -114,7 +116,7 @@ class _CustomerExploreTab extends StatefulWidget {
 }
 
 class _CustomerExploreTabState extends State<_CustomerExploreTab> {
-  final MockWorkerService _workerService = MockWorkerService();
+  final FirestoreWorkerService _workerService = FirestoreWorkerService();
   final LocationService _locationService = LocationService();
   final TextEditingController _searchController = TextEditingController();
 
@@ -903,12 +905,12 @@ class _CustomerBookingsTab extends StatefulWidget {
 }
 
 class _CustomerBookingsTabState extends State<_CustomerBookingsTab> {
-  final MockRequestService _requestService = MockRequestService();
+  final FirestoreRequestService _requestService = FirestoreRequestService();
   List<ServiceRequestModel> _requests = [];
   bool _isLoading = true;
 
   String get _userId =>
-      widget.authNotifier?.currentUser?.uid ?? 'customer_demo_001';
+      widget.authNotifier?.currentUser?.uid ?? '';
 
   @override
   void initState() {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/worker_model.dart';
+import '../../services/firestore_worker_service.dart';
 import '../../services/mock_worker_service.dart';
 
 /// Individual Public Worker Profile Screen.
@@ -22,7 +23,7 @@ class WorkerProfileScreen extends StatefulWidget {
 }
 
 class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
-  final MockWorkerService _workerService = MockWorkerService();
+  final FirestoreWorkerService _workerService = FirestoreWorkerService();
   WorkerModel? _worker;
   bool _isLoading = true;
 

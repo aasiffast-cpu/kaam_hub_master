@@ -8,6 +8,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_worker_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/mock_worker_service.dart';
 
@@ -35,7 +36,7 @@ class WorkerDocumentUploadScreen extends StatefulWidget {
 
 class _WorkerDocumentUploadScreenState
     extends State<WorkerDocumentUploadScreen> {
-  final MockWorkerService _workerService = MockWorkerService();
+  final FirestoreWorkerService _workerService = FirestoreWorkerService();
 
   String? _profileImageUrl;
   String? _cnicFrontUrl;

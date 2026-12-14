@@ -4,8 +4,9 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/user_model.dart';
 import '../../models/user_role.dart';
+import '../../services/firestore_user_service.dart';
 
-/// Admin screen showing all registered users with activate/deactivate controls.
+/// Admin screen showing all registered users with real-time Firestore synchronization.
 class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
 
@@ -14,50 +15,7 @@ class AdminUsersScreen extends StatefulWidget {
 }
 
 class _AdminUsersScreenState extends State<AdminUsersScreen> {
-  // Use seeded mock users — in production this queries the users collection
-  final List<UserModel> _users = [
-    UserModel(
-      uid: 'customer_demo_001',
-      name: 'Ali Hassan',
-      phoneNumber: '+92 300 1234567',
-      role: UserRole.customer,
-      createdAt: DateTime.now().subtract(const Duration(days: 10)),
-      isActive: true,
-    ),
-    UserModel(
-      uid: 'customer_demo_002',
-      name: 'Sara Fatima',
-      phoneNumber: '+92 321 9876543',
-      role: UserRole.customer,
-      createdAt: DateTime.now().subtract(const Duration(days: 5)),
-      isActive: true,
-    ),
-    UserModel(
-      uid: 'worker_demo_001',
-      name: 'Muhammad Usman',
-      phoneNumber: '+92 333 1112233',
-      role: UserRole.worker,
-      createdAt: DateTime.now().subtract(const Duration(days: 15)),
-      isActive: true,
-    ),
-    UserModel(
-      uid: 'worker_demo_002',
-      name: 'Tariq Mehmood',
-      phoneNumber: '+92 345 4445566',
-      role: UserRole.worker,
-      createdAt: DateTime.now().subtract(const Duration(days: 20)),
-      isActive: true,
-    ),
-    UserModel(
-      uid: 'admin_demo_001',
-      name: 'Admin User',
-      phoneNumber: '+92 300 0000001',
-      role: UserRole.admin,
-      createdAt: DateTime.now().subtract(const Duration(days: 30)),
-      isActive: true,
-    ),
-  ];
-
+  final FirestoreUserService _userService = FirestoreUserService();
   String _searchQuery = '';
   String _filterRole = 'All';
   final TextEditingController _searchController = TextEditingController();
@@ -68,31 +26,27 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     super.dispose();
   }
 
-  List<UserModel> get _filteredUsers {
-    return _users.where((user) {
-      final matchesSearch = _searchQuery.isEmpty ||
-          user.name.toLowerCase().contains(_searchQuery) ||
-          user.phoneNumber.contains(_searchQuery);
-      final matchesRole = _filterRole == 'All' ||
-          user.role.displayName == _filterRole;
-      return matchesSearch && matchesRole;
-    }).toList();
-  }
-
-  void _toggleUserStatus(UserModel user) {
-    final index = _users.indexWhere((u) => u.uid == user.uid);
-    if (index != -1) {
-      setState(() {
-        _users[index] = _users[index].copyWith(isActive: !user.isActive);
-      });
+  void _toggleUserStatus(UserModel user) async {
+    final newStatus = !user.isActive;
+    try {
+      await _userService.setUserActiveStatus(user.uid, newStatus);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: user.isActive ? AppColors.error : AppColors.success,
+          backgroundColor: newStatus ? AppColors.success : AppColors.error,
           content: Text(
-            user.isActive
-                ? '${user.name} deactivated. They can no longer log in.'
-                : '${user.name} reactivated.',
+            newStatus
+                ? '${user.name} reactivated.'
+                : '${user.name} deactivated. They can no longer log in.',
           ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.error,
+          content: Text('Failed to update status: $e'),
         ),
       );
     }
@@ -100,97 +54,126 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredUsers;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage Users')),
-      body: Column(
-        children: [
-          // Search + Filter bar
-          Padding(
-            padding: AppConstants.paddingScreen,
-            child: Column(
-              children: [
-                TextField(
-                  controller: _searchController,
-                  onChanged: (val) =>
-                      setState(() => _searchQuery = val.trim().toLowerCase()),
-                  decoration: InputDecoration(
-                    hintText: 'Search by name or phone...',
-                    prefixIcon: const Icon(Icons.search_rounded,
-                        color: AppColors.textMuted),
-                    border: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(AppConstants.radiusM)),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(AppConstants.radiusM),
-                        borderSide:
-                            const BorderSide(color: AppColors.cardBorder)),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: ['All', 'Customer', 'Service Worker', 'Administrator']
-                        .map((role) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(role),
-                                selected: _filterRole == role,
-                                onSelected: (_) =>
-                                    setState(() => _filterRole = role),
-                                selectedColor: AppColors.primary,
-                                labelStyle: TextStyle(
-                                  color: _filterRole == role
-                                      ? Colors.white
-                                      : AppColors.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ))
-                        .toList(),
-                  ),
-                ),
-              ],
-            ),
-          ),
+      appBar: AppBar(title: const Text('Manage Registered Users')),
+      body: StreamBuilder<List<UserModel>>(
+        stream: _userService.usersStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-          // Users count
-          Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.spaceM),
-            child: Row(
-              children: [
-                Text('${filtered.length} users',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
+          final allUsers = snapshot.data ?? [];
+          final filtered = allUsers.where((user) {
+            final matchesSearch = _searchQuery.isEmpty ||
+                user.name.toLowerCase().contains(_searchQuery) ||
+                user.phoneNumber.contains(_searchQuery) ||
+                user.email.toLowerCase().contains(_searchQuery);
+            final matchesRole = _filterRole == 'All' ||
+                user.role.displayName == _filterRole;
+            return matchesSearch && matchesRole;
+          }).toList();
 
-          Expanded(
-            child: filtered.isEmpty
-                ? const Center(child: Text('No users found.'))
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppConstants.spaceM),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, r) =>
-                        const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final user = filtered[index];
-                      return _UserTile(
-                          user: user, onToggle: () => _toggleUserStatus(user));
-                    },
-                  ),
-          ),
-        ],
+          return Column(
+            children: [
+              // Search + Filter bar
+              Padding(
+                padding: AppConstants.paddingScreen,
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (val) => setState(
+                          () => _searchQuery = val.trim().toLowerCase()),
+                      decoration: InputDecoration(
+                        hintText: 'Search by name, email, or phone...',
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            color: AppColors.textMuted),
+                        border: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppConstants.radiusM)),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppConstants.radiusM),
+                            borderSide:
+                                const BorderSide(color: AppColors.cardBorder)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          'All',
+                          'Customer',
+                          'Service Worker',
+                          'Administrator'
+                        ]
+                            .map((role) => Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    label: Text(role),
+                                    selected: _filterRole == role,
+                                    onSelected: (_) =>
+                                        setState(() => _filterRole = role),
+                                    selectedColor: AppColors.primary,
+                                    labelStyle: TextStyle(
+                                      color: _filterRole == role
+                                          ? Colors.white
+                                          : AppColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Users count
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.spaceM),
+                child: Row(
+                  children: [
+                    Text('${filtered.length} users registered',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No registered users found.',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.spaceM),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, r) =>
+                            const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final user = filtered[index];
+                          return _UserTile(
+                              user: user,
+                              onToggle: () => _toggleUserStatus(user));
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -265,9 +248,11 @@ class _UserTile extends StatelessWidget {
                     ),
                   ],
                 ),
-                Text(user.phoneNumber,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  user.email.isNotEmpty ? user.email : user.phoneNumber,
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary),
+                ),
                 if (!user.isActive)
                   const Text('DEACTIVATED',
                       style: TextStyle(

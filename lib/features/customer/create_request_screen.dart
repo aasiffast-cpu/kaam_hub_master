@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_request_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/mock_request_service.dart';
 
@@ -114,8 +115,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
 
     try {
       final user = widget.authNotifier?.currentUser;
-      final request = await MockRequestService().createRequest(
-        customerId: user?.uid ?? 'customer_demo_001',
+      final request = await FirestoreRequestService().createRequest(
+        customerId: user?.uid ?? 'cust_${DateTime.now().millisecondsSinceEpoch}',
         customerName: user?.name ?? 'Guest Customer',
         serviceCategory: _selectedCategory,
         description: _descController.text.trim(),

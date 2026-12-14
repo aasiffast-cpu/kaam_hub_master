@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_worker_service.dart';
 import '../../services/mock_worker_service.dart';
 
 /// Worker dashboard screen with verification status tracking and interactive job handling.
@@ -18,7 +19,7 @@ class WorkerDashboardScreen extends StatefulWidget {
 }
 
 class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
-  final MockWorkerService _workerService = MockWorkerService();
+  final FirestoreWorkerService _workerService = FirestoreWorkerService();
   WorkerModel? _worker;
 
   bool _isAvailable = true;

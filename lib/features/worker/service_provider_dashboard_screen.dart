@@ -6,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../models/user_role.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_worker_service.dart';
 import '../../services/mock_worker_service.dart';
 
 /// Service Provider (Worker) Dashboard widget with 4 dedicated tabs:
@@ -106,7 +107,7 @@ class _ProviderJobsTab extends StatefulWidget {
 }
 
 class _ProviderJobsTabState extends State<_ProviderJobsTab> {
-  final MockWorkerService _workerService = MockWorkerService();
+  final FirestoreWorkerService _workerService = FirestoreWorkerService();
   WorkerModel? _worker;
 
   bool _isAvailable = true;

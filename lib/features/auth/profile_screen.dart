@@ -9,6 +9,7 @@ import '../../core/widgets/firebase_status_badge.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../models/user_role.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_worker_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/mock_worker_service.dart';
 
@@ -23,7 +24,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final MockWorkerService _workerService = MockWorkerService();
+  final FirestoreWorkerService _workerService = FirestoreWorkerService();
   final LocaleNotifier _localeNotifier = LocaleNotifier();
   bool _isSaving = false;
 

@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/service_request_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_request_service.dart';
 import '../../services/mock_request_service.dart';
 import '../../services/mock_support_services.dart';
 import 'review_screen.dart';
@@ -27,7 +28,7 @@ class RequestDetailScreen extends StatefulWidget {
 }
 
 class _RequestDetailScreenState extends State<RequestDetailScreen> {
-  final MockRequestService _requestService = MockRequestService();
+  final FirestoreRequestService _requestService = FirestoreRequestService();
   final MockReviewService _reviewService = MockReviewService();
 
   ServiceRequestModel? _request;

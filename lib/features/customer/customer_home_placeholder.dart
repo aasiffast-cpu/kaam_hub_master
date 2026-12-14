@@ -6,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_worker_service.dart';
 import '../../services/mock_worker_service.dart';
 
 /// Customer home screen with dynamic individual worker profiles.
@@ -22,7 +23,7 @@ class CustomerHomeScreen extends StatefulWidget {
 }
 
 class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
-  final MockWorkerService _workerService = MockWorkerService();
+  final FirestoreWorkerService _workerService = FirestoreWorkerService();
   final TextEditingController _searchController = TextEditingController();
 
   int _selectedCategoryIndex = 0; // 0 = All, 1..5 = specific category
