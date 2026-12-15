@@ -89,7 +89,7 @@ class HelpCenterScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ask KaamHub Grok AI Chatbot 🤖',
+                          'Ask KaamHub Bot 🤖',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,

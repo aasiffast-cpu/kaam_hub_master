@@ -57,7 +57,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'customer_ai_chatbot_fab',
         icon: const Icon(Icons.smart_toy_rounded),
-        label: const Text('Grok AI'),
+        label: const Text('KaamHub Bot'),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         onPressed: () {
