@@ -62,8 +62,13 @@ class _SplashScreenState extends State<SplashScreen>
 
     final auth = widget.authNotifier;
     if (auth != null && auth.isAuthenticated && auth.currentUser != null) {
-      // User already logged in — go directly to their dashboard
-      final role = auth.currentUser!.role;
+      final user = auth.currentUser!;
+      // Block unverified email users from accessing Dashboard
+      if (user.email != null && user.email!.isNotEmpty && !user.emailVerified) {
+        Navigator.pushReplacementNamed(context, AppRoutes.verifyEmail);
+        return;
+      }
+      final role = user.role;
       switch (role) {
         case UserRole.customer:
           Navigator.pushReplacementNamed(context, AppRoutes.customerDashboard);

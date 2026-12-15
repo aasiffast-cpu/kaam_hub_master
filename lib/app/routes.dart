@@ -6,6 +6,8 @@ import '../features/admin/admin_dashboard_placeholder.dart';
 import '../features/admin/admin_requests_screen.dart';
 import '../features/admin/admin_users_screen.dart';
 import '../features/auth/admin_access_guard.dart';
+import '../features/auth/email_verification_guard.dart';
+import '../features/auth/email_verification_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/otp_verification_screen.dart';
@@ -52,6 +54,7 @@ class AppRoutes {
   static const String forgotPassword = '/forgot_password';
   static const String phoneSignIn = '/sign_in';
   static const String otpVerification = '/verify_otp';
+  static const String verifyEmail = '/verify_email';
   static const String profile = '/profile';
 
   // ── Customer ──────────────────────────────────────────────────────────────
@@ -158,6 +161,12 @@ class AppRoutes {
           settings: settings,
         );
 
+      case verifyEmail:
+        return MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(authNotifier: authNotifier),
+          settings: settings,
+        );
+
       case profile:
         return MaterialPageRoute(
           builder: (_) => ProfileScreen(authNotifier: authNotifier),
@@ -170,9 +179,12 @@ class AppRoutes {
         final args = settings.arguments as Map<String, dynamic>? ?? {};
         final tabIndex = args['tabIndex'] as int? ?? 0;
         return MaterialPageRoute(
-          builder: (_) => CustomerDashboardScreen(
+          builder: (_) => EmailVerificationGuard(
             authNotifier: authNotifier,
-            initialTabIndex: tabIndex,
+            child: CustomerDashboardScreen(
+              authNotifier: authNotifier,
+              initialTabIndex: tabIndex,
+            ),
           ),
           settings: settings,
         );
@@ -255,9 +267,12 @@ class AppRoutes {
         final args = settings.arguments as Map<String, dynamic>? ?? {};
         final tabIndex = args['tabIndex'] as int? ?? 0;
         return MaterialPageRoute(
-          builder: (_) => ServiceProviderDashboardScreen(
+          builder: (_) => EmailVerificationGuard(
             authNotifier: authNotifier,
-            initialTabIndex: tabIndex,
+            child: ServiceProviderDashboardScreen(
+              authNotifier: authNotifier,
+              initialTabIndex: tabIndex,
+            ),
           ),
           settings: settings,
         );

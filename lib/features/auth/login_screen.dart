@@ -136,7 +136,11 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (user != null) {
-      _navigateToDashboard(user.role);
+      if (user.email != null && user.email!.isNotEmpty && !user.emailVerified) {
+        Navigator.pushReplacementNamed(context, AppRoutes.verifyEmail);
+      } else {
+        _navigateToDashboard(user.role);
+      }
     }
   }
 
