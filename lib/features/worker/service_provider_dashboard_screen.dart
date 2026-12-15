@@ -126,8 +126,8 @@ class _ProviderJobsTabState extends State<_ProviderJobsTab> {
     WorkerModel? worker;
     if (user != null) {
       worker = await _workerService.getWorkerByUserId(user.uid);
+      worker ??= await _workerService.getWorkerById('w_${user.uid}');
     }
-    worker ??= await _workerService.getWorkerById('w_sahiwal_01');
 
     if (mounted) {
       setState(() {
@@ -1059,7 +1059,7 @@ class _ProviderProfileSettingsTab extends StatelessWidget {
               Navigator.pushNamed(
                 context,
                 AppRoutes.workerProfile,
-                arguments: 'w_sahiwal_01',
+                arguments: user != null ? 'w_${user.uid}' : null,
               );
             },
           ),

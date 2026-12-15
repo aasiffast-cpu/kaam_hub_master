@@ -40,9 +40,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     WorkerModel? worker;
     if (user != null) {
       worker = await _workerService.getWorkerByUserId(user.uid);
+      worker ??= await _workerService.getWorkerById('w_${user.uid}');
     }
-    // Fallback to default demo worker
-    worker ??= await _workerService.getWorkerById('w_sahiwal_01');
 
     if (mounted) {
       setState(() {

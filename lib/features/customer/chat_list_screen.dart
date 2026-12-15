@@ -27,7 +27,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   bool _isLoadingMock = true;
 
   String get _currentUserId =>
-      widget.authNotifier?.currentUser?.uid ?? 'customer_demo_001';
+      widget.authNotifier?.currentUser?.uid ?? '';
 
   bool get _isFirebaseActive => Firebase.apps.isNotEmpty;
 

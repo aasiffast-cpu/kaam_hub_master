@@ -43,7 +43,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     try {
       await _reviewService.submitReview(
         requestId: widget.requestId,
-        customerId: user?.uid ?? 'customer_demo_001',
+        customerId: user?.uid ?? '',
         customerName: user?.name ?? 'Customer',
         workerId: widget.workerId,
         rating: _rating,

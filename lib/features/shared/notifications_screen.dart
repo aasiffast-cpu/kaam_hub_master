@@ -26,8 +26,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   List<NotificationModel> _mockNotifications = [];
   bool _isLoadingMock = true;
 
-  String get _userId =>
-      widget.authNotifier?.currentUser?.uid ?? 'customer_demo_001';
+  String get _userId => widget.authNotifier?.currentUser?.uid ?? '';
 
   bool get _isFirebaseActive => Firebase.apps.isNotEmpty;
 

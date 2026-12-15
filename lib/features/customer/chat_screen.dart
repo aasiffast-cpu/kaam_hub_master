@@ -37,7 +37,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isSending = false;
 
   String get _currentUserId =>
-      widget.authNotifier?.currentUser?.uid ?? 'customer_demo_001';
+      widget.authNotifier?.currentUser?.uid ?? '';
 
   String get _currentUserName =>
       widget.authNotifier?.currentUser?.name ?? 'User';
