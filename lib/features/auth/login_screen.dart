@@ -144,17 +144,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _quickDemoLogin(UserRole role) async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-    await widget.authNotifier.signInWithDemo(role);
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    _navigateToDashboard(role);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -407,46 +396,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: AppConstants.spaceXL),
-                const Divider(),
-                const SizedBox(height: AppConstants.spaceM),
-
-                const Text(
-                  'Quick 1-Tap Login (Preview Accounts):',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceS),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ActionChip(
-                      avatar: const Icon(Icons.person, size: 16),
-                      label: const Text('Customer (Ahmed)'),
-                      onPressed: () => _quickDemoLogin(UserRole.customer),
-                    ),
-                    ActionChip(
-                      avatar: const Icon(Icons.handyman, size: 16),
-                      label: const Text('Worker (Rashid)'),
-                      onPressed: () => _quickDemoLogin(UserRole.worker),
-                    ),
-                    ActionChip(
-                      avatar: const Icon(
-                        Icons.shield,
-                        size: 16,
-                        color: AppColors.accent,
-                      ),
-                      label: const Text('Admin (Supervisor)'),
-                      onPressed: () => _quickDemoLogin(UserRole.admin),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.spaceL),
               ],
             ),
           ),
