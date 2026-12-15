@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../services/auth_notifier.dart';
-import '../../services/mock_support_services.dart';
+import '../../services/firestore_report_service.dart';
 
-/// Report or block a user. Available from chat or profile.
+/// Screen for filing complaints/reports against suspicious activity or users.
 class ReportScreen extends StatefulWidget {
   final String reportedUserId;
   final String reportedUserName;
@@ -27,20 +27,19 @@ class ReportScreen extends StatefulWidget {
 }
 
 class _ReportScreenState extends State<ReportScreen> {
-  final MockReportService _reportService = MockReportService();
+  final FirestoreReportService _reportService = FirestoreReportService();
   final TextEditingController _detailsController = TextEditingController();
 
-  String? _selectedReason;
+  String _selectedReason = 'Overcharging / Off-platform Payment Request';
   bool _isSubmitting = false;
 
-  final List<String> _reasons = [
-    'Scam or Fraud',
-    'Harassment or Abuse',
-    'Unsafe Behavior',
-    'No-Show / Unprofessional',
-    'Fake Profile',
-    'Threatening Language',
-    'Other',
+  static const List<String> _reportReasons = [
+    'Overcharging / Off-platform Payment Request',
+    'Unprofessional / Rude Behavior',
+    'Did Not Show Up / No Show',
+    'Fake Document / Fraudulent Account',
+    'Incomplete or Damaged Work',
+    'Other Security Concern',
   ];
 
   @override
@@ -50,34 +49,38 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   Future<void> _submitReport() async {
-    if (_selectedReason == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a reason')),
-      );
-      return;
-    }
-
-    setState(() => _isSubmitting = true);
     final user = widget.authNotifier?.currentUser;
+    setState(() => _isSubmitting = true);
+
     try {
       await _reportService.submitReport(
-        reporterId: user?.uid ?? 'user',
-        reporterName: user?.name ?? 'User',
+        reporterId: user?.uid ?? '',
+        reporterName: user?.name ?? 'Anonymous User',
         reportedUserId: widget.reportedUserId,
         reportedUserName: widget.reportedUserName,
-        reason: _selectedReason!,
+        reason: _selectedReason,
         details: _detailsController.text.trim().isEmpty
             ? null
             : _detailsController.text.trim(),
         conversationId: widget.conversationId,
         requestId: widget.requestId,
       );
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: AppColors.success,
-          content: Text(
-              'Report submitted. Our safety team will review within 24 hours.'),
+          content: Row(
+            children: [
+              Icon(Icons.shield_outlined, color: Colors.white),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Report submitted successfully. KaamHub Admin will review it.',
+                ),
+              ),
+            ],
+          ),
         ),
       );
       Navigator.pop(context, true);
@@ -85,8 +88,9 @@ class _ReportScreenState extends State<ReportScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              backgroundColor: AppColors.error,
-              content: Text('Error: $e')),
+            backgroundColor: AppColors.error,
+            content: Text('Failed to submit report: $e'),
+          ),
         );
       }
     } finally {
@@ -97,13 +101,13 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Report User')),
+      appBar: AppBar(title: Text('Report ${widget.reportedUserName}')),
       body: SingleChildScrollView(
         padding: AppConstants.paddingScreen,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Safety notice
+            const SizedBox(height: AppConstants.spaceS),
             Container(
               padding: const EdgeInsets.all(AppConstants.spaceM),
               decoration: BoxDecoration(
@@ -113,22 +117,27 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.shield_rounded,
-                      color: AppColors.error, size: 24),
+                  const Icon(Icons.shield, color: AppColors.error, size: 28),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Reporting: ${widget.reportedUserName}',
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 4),
+                        Text(
+                          'Filing Report against ${widget.reportedUserName}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.error,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
                         const Text(
-                          'Your report is confidential. Our team will review and take action within 24 hours. Reported content may be reviewed by authorized moderators.',
+                          'Reports are confidential and inspected by KaamHub Administrators.',
                           style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary),
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -138,141 +147,98 @@ class _ReportScreenState extends State<ReportScreen> {
             ),
             const SizedBox(height: AppConstants.spaceL),
 
-            // Reason selection
-            const Text('Reason for Report *',
-                style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700)),
-            const SizedBox(height: AppConstants.spaceS),
-            ..._reasons.map((reason) => _ReasonTile(
-                  reason: reason,
-                  isSelected: _selectedReason == reason,
+            const Text(
+              'Select Primary Reason:',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Column(
+              children: _reportReasons.map((reason) {
+                final isSelected = _selectedReason == reason;
+                return GestureDetector(
                   onTap: () => setState(() => _selectedReason = reason),
-                )),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.error.withAlpha(15) : AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
+                      border: Border.all(
+                        color: isSelected ? AppColors.error : AppColors.cardBorder,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                          color: isSelected ? AppColors.error : AppColors.textMuted,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            reason,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              color: isSelected ? AppColors.error : AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
             const SizedBox(height: AppConstants.spaceM),
 
-            // Additional details
-            const Text('Additional Details (Optional)',
-                style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700)),
-            const SizedBox(height: AppConstants.spaceS),
+            const Text(
+              'Additional Incident Details (Optional):',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
             TextField(
               controller: _detailsController,
+              maxLines: 4,
               decoration: InputDecoration(
                 hintText:
-                    'Describe the incident (do not share sensitive personal info)...',
-                hintStyle: const TextStyle(
-                    color: AppColors.textMuted, fontSize: 12),
+                    'Provide any details, timestamps, or quotes related to this issue...',
                 border: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
-                  borderSide:
-                      const BorderSide(color: AppColors.cardBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
-                  borderSide: const BorderSide(color: AppColors.error),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
                 ),
                 contentPadding: const EdgeInsets.all(14),
               ),
-              maxLines: 4,
-              maxLength: 500,
             ),
-            const SizedBox(height: AppConstants.spaceL),
+            const SizedBox(height: AppConstants.spaceXL),
 
             SizedBox(
-              width: double.infinity,
+              height: 50,
               child: ElevatedButton.icon(
                 onPressed: _isSubmitting ? null : _submitReport,
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.report_rounded),
-                label: Text(
-                  _isSubmitting ? 'Submitting...' : 'Submit Report',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700),
-                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.error,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.radiusM),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
                   ),
+                ),
+                icon: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.flag_rounded),
+                label: Text(
+                  _isSubmitting ? 'Submitting Report...' : 'Submit Official Report',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
-            const SizedBox(height: AppConstants.spaceL),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReasonTile extends StatelessWidget {
-  final String reason;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _ReasonTile({
-    required this.reason,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppConstants.radiusS),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.error.withAlpha(15)
-                : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppConstants.radiusS),
-            border: Border.all(
-              color: isSelected ? AppColors.error : AppColors.cardBorder,
-              width: isSelected ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                isSelected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: isSelected ? AppColors.error : AppColors.textMuted,
-                size: 20,
-              ),
-              const SizedBox(width: 12),
-              Text(reason,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: isSelected
-                        ? FontWeight.w700
-                        : FontWeight.normal,
-                    color: isSelected
-                        ? AppColors.error
-                        : AppColors.textPrimary,
-                  )),
-            ],
-          ),
         ),
       ),
     );

@@ -1,14 +1,12 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/notification_model.dart';
 import '../../services/auth_notifier.dart';
-import '../../services/firebase_notification_service.dart';
-import '../../services/mock_support_services.dart';
+import '../../services/firestore_notification_service.dart';
 
-/// In-app notifications center for KaamHub (supporting real-time Firebase Messaging & Firestore).
+/// In-app notifications center for KaamHub (supporting real-time Cloud Firestore Notifications).
 class NotificationsScreen extends StatefulWidget {
   final AuthNotifier? authNotifier;
 
@@ -19,346 +17,196 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final FirebaseNotificationService _firebaseNotifService =
-      FirebaseNotificationService();
-  final MockNotificationService _mockService = MockNotificationService();
-
-  List<NotificationModel> _mockNotifications = [];
-  bool _isLoadingMock = true;
+  final FirestoreNotificationService _notifService =
+      FirestoreNotificationService();
 
   String get _userId => widget.authNotifier?.currentUser?.uid ?? '';
-
-  bool get _isFirebaseActive => Firebase.apps.isNotEmpty;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_isFirebaseActive) {
-      _firebaseNotifService.triggerInAppEvent('notifications_opened');
-    } else {
-      _loadMockNotifications();
-    }
-  }
-
-  Future<void> _loadMockNotifications() async {
-    setState(() => _isLoadingMock = true);
-    final notifs = await _mockService.getNotificationsForUser(_userId);
-    if (mounted) {
-      setState(() {
-        _mockNotifications = notifs;
-        _isLoadingMock = false;
-      });
-    }
-  }
 
   Future<void> _sendTestNotification() async {
     final now = DateTime.now();
     final timeStr =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
-    if (_isFirebaseActive) {
-      await _firebaseNotifService.sendNotification(
-        recipientUserId: _userId,
-        title: '🔔 Live Firebase Notification ($timeStr)',
-        body:
-            'Firebase Cloud Messaging & Firestore Notification successfully delivered to your device!',
-        type: NotificationType.bookingAccepted,
-      );
-    } else {
-      await _mockService.addNotification(
-        NotificationModel(
-          id: 'test_${now.millisecondsSinceEpoch}',
-          userId: _userId,
-          type: NotificationType.bookingAccepted,
-          title: '🔔 Demo Notification ($timeStr)',
-          body: 'Test notification triggered successfully!',
-          createdAt: now,
-        ),
-      );
-      _loadMockNotifications();
-    }
+    await _notifService.addNotification(
+      userId: _userId,
+      title: 'KaamHub Real-Time Alert ($timeStr)',
+      body:
+          'Your service request updates and corridor worker messages will appear here in real-time.',
+      type: NotificationType.general,
+    );
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('⚡ Test notification sent to Firebase!'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  Future<void> _markAllRead() async {
-    if (_isFirebaseActive) {
-      await _firebaseNotifService.markAllRead(_userId);
-    } else {
-      await _mockService.markAllRead(_userId);
-      _loadMockNotifications();
-    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        backgroundColor: AppColors.success,
+        content: Text('Test notification created in Firestore!'),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isFirebaseActive) {
-      return StreamBuilder<List<NotificationModel>>(
-        stream: _firebaseNotifService.notificationsStream(_userId),
-        builder: (context, snapshot) {
-          final notifs = snapshot.data ?? [];
-          final unreadCount = notifs.where((n) => !n.isRead).length;
-
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Notifications'),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.add_alert_rounded),
-                  tooltip: 'Send Test Notification',
-                  onPressed: _sendTestNotification,
-                ),
-                if (unreadCount > 0)
-                  TextButton(
-                    onPressed: _markAllRead,
-                    child: const Text('Mark all read'),
-                  ),
-              ],
-            ),
-            body: snapshot.connectionState == ConnectionState.waiting
-                ? const Center(child: CircularProgressIndicator())
-                : notifs.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.separated(
-                        padding: AppConstants.paddingScreen,
-                        itemCount: notifs.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final notif = notifs[index];
-                          return _NotificationCard(
-                            notification: notif,
-                            onTap: () async {
-                              await _firebaseNotifService.markRead(notif.id);
-                            },
-                          );
-                        },
-                      ),
-          );
-        },
-      );
-    }
-
-    final unreadCount = _mockNotifications.where((n) => !n.isRead).length;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.done_all_rounded),
+            tooltip: 'Mark all as read',
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              await _notifService.markAllRead(_userId);
+              if (!mounted) return;
+              messenger.showSnackBar(
+                const SnackBar(content: Text('All notifications marked read')),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.add_alert_rounded),
             tooltip: 'Send Test Notification',
             onPressed: _sendTestNotification,
           ),
-          if (unreadCount > 0)
-            TextButton(
-              onPressed: _markAllRead,
-              child: const Text('Mark all read'),
-            ),
         ],
       ),
-      body: _isLoadingMock
-          ? const Center(child: CircularProgressIndicator())
-          : _mockNotifications.isEmpty
-              ? _buildEmptyState()
-              : RefreshIndicator(
-                  onRefresh: _loadMockNotifications,
-                  child: ListView.separated(
-                    padding: AppConstants.paddingScreen,
-                    itemCount: _mockNotifications.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final notif = _mockNotifications[index];
-                      return _NotificationCard(
-                        notification: notif,
-                        onTap: () async {
-                          await _mockService.markRead(notif.id);
-                          _loadMockNotifications();
-                        },
-                      );
-                    },
+      body: StreamBuilder<List<NotificationModel>>(
+        stream: _notifService.notificationsStream(_userId),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final notifications = snapshot.data ?? [];
+
+          if (notifications.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: AppConstants.paddingScreen,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.notifications_none_rounded,
+                      size: 64,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: AppConstants.spaceM),
+                    const Text(
+                      'No Notifications Yet',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: AppConstants.spaceS),
+                    const Text(
+                      'Important booking status changes, quotes, and worker messages will appear here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: AppConstants.spaceL),
+                    OutlinedButton.icon(
+                      onPressed: _sendTestNotification,
+                      icon: const Icon(Icons.add_alert_rounded, size: 18),
+                      label: const Text('Send Test Notification'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return ListView.separated(
+            padding: AppConstants.paddingScreen,
+            itemCount: notifications.length,
+            separatorBuilder: (_, r) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final notif = notifications[index];
+              return Container(
+                decoration: BoxDecoration(
+                  color: notif.isRead
+                      ? AppColors.surface
+                      : AppColors.primary.withAlpha(12),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
+                  border: Border.all(
+                    color: notif.isRead
+                        ? AppColors.cardBorder
+                        : AppColors.primary.withAlpha(40),
                   ),
                 ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.notifications_none_rounded,
-            size: 56,
-            color: AppColors.textMuted,
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'No notifications yet',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.notifications_active_rounded),
-            label: const Text('Send Test Firebase Notification'),
-            onPressed: _sendTestNotification,
-          ),
-        ],
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: _typeColor(notif.type).withAlpha(25),
+                    child: Icon(_typeIcon(notif.type),
+                        color: _typeColor(notif.type), size: 20),
+                  ),
+                  title: Text(
+                    notif.title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight:
+                          notif.isRead ? FontWeight.w600 : FontWeight.w800,
+                    ),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 2),
+                      Text(notif.body,
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
+                      const SizedBox(height: 4),
+                      Text(
+                        _formatTime(notif.createdAt),
+                        style: const TextStyle(
+                            fontSize: 10, color: AppColors.textMuted),
+                      ),
+                    ],
+                  ),
+                  onTap: () async {
+                    await _notifService.markRead(notif.id);
+                  },
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
-}
 
-class _NotificationCard extends StatelessWidget {
-  final NotificationModel notification;
-  final VoidCallback onTap;
-
-  const _NotificationCard({
-    required this.notification,
-    required this.onTap,
-  });
-
-  IconData get _icon {
-    switch (notification.type) {
-      case NotificationType.newMessage:
-        return Icons.chat_bubble_rounded;
+  Color _typeColor(NotificationType type) {
+    switch (type) {
       case NotificationType.bookingAccepted:
-      case NotificationType.newRequest:
-        return Icons.work_rounded;
-      case NotificationType.jobCompleted:
-        return Icons.task_alt_rounded;
-      case NotificationType.applicationApproved:
-        return Icons.verified_rounded;
-      case NotificationType.applicationRejected:
-        return Icons.cancel_rounded;
-      case NotificationType.quoteReceived:
-        return Icons.request_quote_rounded;
-      case NotificationType.securityAlert:
-        return Icons.security_rounded;
-      case NotificationType.reportStatusUpdate:
-        return Icons.report_rounded;
-      default:
-        return Icons.notifications_rounded;
-    }
-  }
-
-  Color get _iconColor {
-    switch (notification.type) {
-      case NotificationType.applicationApproved:
       case NotificationType.jobCompleted:
         return AppColors.success;
-      case NotificationType.applicationRejected:
-        return AppColors.error;
+      case NotificationType.quoteReceived:
+        return AppColors.secondary;
       case NotificationType.securityAlert:
-        return AppColors.warning;
-      case NotificationType.newMessage:
-        return AppColors.info;
+      case NotificationType.jobCancelled:
+        return AppColors.error;
       default:
         return AppColors.primary;
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: notification.isRead
-            ? AppColors.surface
-            : AppColors.primary.withAlpha(8),
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        border: Border.all(
-          color: notification.isRead
-              ? AppColors.cardBorder
-              : AppColors.primary.withAlpha(40),
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spaceM),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: _iconColor.withAlpha(20),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(_icon, color: _iconColor, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: notification.isRead
-                                  ? FontWeight.w600
-                                  : FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        if (!notification.isRead)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      notification.body,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _formatTime(notification.createdAt),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  IconData _typeIcon(NotificationType type) {
+    switch (type) {
+      case NotificationType.bookingAccepted:
+      case NotificationType.jobCompleted:
+        return Icons.work_history_rounded;
+      case NotificationType.quoteReceived:
+        return Icons.payments_rounded;
+      case NotificationType.securityAlert:
+        return Icons.security_rounded;
+      default:
+        return Icons.notifications_rounded;
+    }
   }
 
   String _formatTime(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+    final now = DateTime.now();
+    final diff = now.difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
     if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return '${diff.inDays}d ago';
+    return '${dt.day}/${dt.month}/${dt.year}';
   }
 }

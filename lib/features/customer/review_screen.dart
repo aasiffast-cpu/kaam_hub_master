@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../services/auth_notifier.dart';
-import '../../services/mock_support_services.dart';
+import '../../services/firestore_review_service.dart';
 
 /// Screen to submit a rating & review after a completed service request.
-/// Enforced: only linked request customer can submit a review, only once.
+/// Enforced: only linked request customer can submit a review, persisted in Cloud Firestore.
 class ReviewScreen extends StatefulWidget {
   final String requestId;
   final String workerId;
@@ -26,7 +26,7 @@ class ReviewScreen extends StatefulWidget {
 }
 
 class _ReviewScreenState extends State<ReviewScreen> {
-  final MockReviewService _reviewService = MockReviewService();
+  final FirestoreReviewService _reviewService = FirestoreReviewService();
   final TextEditingController _commentController = TextEditingController();
   double _rating = 5.0;
   bool _isSubmitting = false;
@@ -59,7 +59,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             children: [
               Icon(Icons.star_rounded, color: Colors.white),
               SizedBox(width: 8),
-              Text('Review submitted. Shukriya!'),
+              Text('Thank you for your rating & review! Saved to Firestore.'),
             ],
           ),
         ),
@@ -69,8 +69,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              backgroundColor: AppColors.error,
-              content: Text(e.toString())),
+            backgroundColor: AppColors.error,
+            content: Text('Failed to submit review: $e'),
+          ),
         );
       }
     } finally {
@@ -81,150 +82,120 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Leave a Review')),
+      appBar: AppBar(title: Text('Review ${widget.workerName}')),
       body: SingleChildScrollView(
         padding: AppConstants.paddingScreen,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Worker info
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: AppColors.primary.withAlpha(20),
-                  child: Text(
-                    widget.workerName.isNotEmpty
-                        ? widget.workerName[0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.workerName,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w700)),
-                    const Text('Rate your experience',
-                        style: TextStyle(color: AppColors.textSecondary)),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: AppConstants.spaceXL),
-
-            // Star Rating
-            const Text('Rating *',
-                style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700)),
-            const SizedBox(height: AppConstants.spaceM),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                return GestureDetector(
-                  onTap: () => setState(() => _rating = index + 1.0),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(
-                      index < _rating.floor()
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 44,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                );
-              }),
-            ),
             const SizedBox(height: AppConstants.spaceS),
             Center(
-              child: Text(
-                _getRatingLabel(_rating),
-                style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent),
+              child: Column(
+                children: [
+                  const CircleAvatar(
+                    radius: 36,
+                    backgroundColor: AppColors.primaryLight,
+                    child: Icon(Icons.star_rounded,
+                        size: 40, color: AppColors.accent),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Rate your experience with\n${widget.workerName}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Your honest feedback helps maintain high service standards in KaamHub.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 13, color: AppColors.textSecondary),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: AppConstants.spaceXL),
-
-            // Comment
-            const Text('Comment (Optional)',
-                style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700)),
-            const SizedBox(height: AppConstants.spaceS),
-            TextField(
-              controller: _commentController,
-              decoration: InputDecoration(
-                hintText:
-                    'How was the service? Share your experience...',
-                hintStyle: const TextStyle(
-                    color: AppColors.textMuted, fontSize: 13),
-                border: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
-                  borderSide:
-                      const BorderSide(color: AppColors.cardBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
-                  borderSide: const BorderSide(color: AppColors.primary),
-                ),
-                contentPadding: const EdgeInsets.all(14),
-              ),
-              maxLines: 4,
-              maxLength: 300,
             ),
             const SizedBox(height: AppConstants.spaceL),
 
-            // Privacy note
-            const Row(
-              children: [
-                Icon(Icons.info_outline, size: 16, color: AppColors.info),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Reviews are public. Only customers who have completed the service can review.',
-                    style: TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary),
-                  ),
+            // Star Rating Bar
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(5, (index) {
+                  final starValue = index + 1.0;
+                  return IconButton(
+                    iconSize: 40,
+                    icon: Icon(
+                      _rating >= starValue
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: AppColors.accent,
+                    ),
+                    onPressed: () {
+                      setState(() => _rating = starValue);
+                    },
+                  );
+                }),
+              ),
+            ),
+            Center(
+              child: Text(
+                '${_rating.toInt()} of 5 Stars',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
                 ),
-              ],
+              ),
+            ),
+            const SizedBox(height: AppConstants.spaceL),
+
+            // Comment Box
+            const Text(
+              'Write your Review (Optional):',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _commentController,
+              maxLines: 4,
+              decoration: InputDecoration(
+                hintText:
+                    'Describe the work quality, punctuality, and behavior of the worker...',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
+                ),
+                contentPadding: const EdgeInsets.all(14),
+              ),
             ),
             const SizedBox(height: AppConstants.spaceXL),
 
-            ElevatedButton.icon(
-              onPressed: _isSubmitting ? null : _submitReview,
-              icon: _isSubmitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2),
-                    )
-                  : const Icon(Icons.star_rounded),
-              label: Text(
-                _isSubmitting ? 'Submitting...' : 'Submit Review',
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _isSubmitting ? null : _submitReview,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
+                  ),
+                ),
+                icon: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.send_rounded),
+                label: Text(
+                  _isSubmitting ? 'Submitting...' : 'Submit Review',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -232,13 +203,5 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
       ),
     );
-  }
-
-  String _getRatingLabel(double rating) {
-    if (rating >= 5) return '⭐ Excellent!';
-    if (rating >= 4) return '😊 Good';
-    if (rating >= 3) return '😐 Average';
-    if (rating >= 2) return '😟 Poor';
-    return '😞 Very Poor';
   }
 }
