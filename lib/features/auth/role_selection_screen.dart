@@ -6,7 +6,6 @@ import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/widgets/download_app_dialog.dart';
 import '../../core/widgets/primary_button.dart';
-import '../../models/user_role.dart';
 import '../../services/auth_notifier.dart';
 
 /// Screen allowing users to select and preview their experience by role.
@@ -272,17 +271,11 @@ class RoleSelectionScreen extends StatelessWidget {
                       subtitle: 'Browse verified workers along Sahiwal-Lahore corridor, book services & track orders.',
                       icon: Icons.dashboard_customize_rounded,
                       color: AppColors.primary,
-                      onTap: () async {
-                        if (authNotifier != null &&
-                            currentUser?.role != UserRole.customer) {
-                          await authNotifier!.signInWithDemo(UserRole.customer);
-                        }
-                        if (context.mounted) {
-                          Navigator.pushNamed(
-                            context,
-                            AppRoutes.customerDashboard,
-                          );
-                        }
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.customerDashboard,
+                        );
                       },
                     ),
                     const SizedBox(height: AppConstants.spaceM),
@@ -291,17 +284,11 @@ class RoleSelectionScreen extends StatelessWidget {
                       subtitle: 'Accept jobs, check earnings, upload compulsory CNIC & police clearance, preview public profile.',
                       icon: Icons.engineering_rounded,
                       color: AppColors.secondary,
-                      onTap: () async {
-                        if (authNotifier != null &&
-                            currentUser?.role != UserRole.worker) {
-                          await authNotifier!.signInWithDemo(UserRole.worker);
-                        }
-                        if (context.mounted) {
-                          Navigator.pushNamed(
-                            context,
-                            AppRoutes.serviceProviderDashboard,
-                          );
-                        }
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.serviceProviderDashboard,
+                        );
                       },
                     ),
                     const SizedBox(height: AppConstants.spaceM),
@@ -310,17 +297,11 @@ class RoleSelectionScreen extends StatelessWidget {
                       subtitle: AppStrings.adminRoleDescription,
                       icon: Icons.admin_panel_settings_rounded,
                       color: AppColors.accent,
-                      onTap: () async {
-                        if (authNotifier != null &&
-                            currentUser?.role != UserRole.admin) {
-                          await authNotifier!.signInWithDemo(UserRole.admin);
-                        }
-                        if (context.mounted) {
-                          Navigator.pushNamed(
-                            context,
-                            AppRoutes.adminDashboard,
-                          );
-                        }
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.adminDashboard,
+                        );
                       },
                     ),
                   ],
