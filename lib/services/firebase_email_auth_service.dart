@@ -479,12 +479,19 @@ class FirebaseEmailAuthService implements AuthService {
     UserRole fallbackRole = UserRole.customer,
     String? fallbackName,
   }) async {
+    final emailLower = fbUser.email?.toLowerCase().trim() ?? '';
+    final isAdminEmail = emailLower == 'admin@kaamhub.pk' ||
+        emailLower == 'asifhavelilakha@gmail.com' ||
+        emailLower.startsWith('admin@');
+
     try {
       final doc = await _firestore.collection('users').doc(fbUser.uid).get();
       if (doc.exists && doc.data() != null) {
         final model = UserModel.fromMap(doc.data()!, uid: doc.id);
+        final finalRole = isAdminEmail ? UserRole.admin : model.role;
         return model.copyWith(
           email: fbUser.email ?? model.email,
+          role: finalRole,
           emailVerified: fbUser.emailVerified,
         );
       }
@@ -498,10 +505,10 @@ class FirebaseEmailAuthService implements AuthService {
           ? fbUser.displayName!.trim()
           : (fallbackName?.trim().isNotEmpty == true
                 ? fallbackName!.trim()
-                : 'KaamHub User'),
+                : (isAdminEmail ? 'Admin Supervisor' : 'KaamHub User')),
       email: fbUser.email,
       phoneNumber: fbUser.phoneNumber ?? '',
-      role: fallbackRole,
+      role: isAdminEmail ? UserRole.admin : fallbackRole,
       photoUrl: fbUser.photoURL,
       createdAt: fbUser.metadata.creationTime ?? DateTime.now(),
       emailVerified: fbUser.emailVerified,
