@@ -119,7 +119,7 @@ class _CustomerExploreTabState extends State<_CustomerExploreTab> {
   final TextEditingController _searchController = TextEditingController();
 
   int _selectedCategoryIndex = 0;
-  late String _currentServiceArea;
+  String _currentServiceArea = 'Sahiwal, Pakistan';
   String _searchQuery = '';
 
   List<WorkerModel> _allWorkers = [];
@@ -127,35 +127,46 @@ class _CustomerExploreTabState extends State<_CustomerExploreTab> {
 
   final List<Map<String, dynamic>> _categories = [
     {
-      'title': 'All Trades',
+      'title': 'All',
       'subtitle': 'Browse all verified service workers along the corridor',
       'icon': Icons.handyman_rounded,
     },
     {
-      'title': AppStrings.catPlumber,
+      'title': 'Plumbing',
       'subtitle': AppStrings.catPlumberDesc,
       'icon': Icons.plumbing_rounded,
     },
     {
-      'title': AppStrings.catElectrician,
+      'title': 'Cleaning',
+      'subtitle': AppStrings.catCarWasherDesc,
+      'icon': Icons.cleaning_services_rounded,
+    },
+    {
+      'title': 'Electrician',
       'subtitle': AppStrings.catElectricianDesc,
       'icon': Icons.bolt_rounded,
     },
     {
-      'title': AppStrings.catMistri,
+      'title': 'Mistri',
       'subtitle': AppStrings.catMistriDesc,
       'icon': Icons.foundation_rounded,
     },
     {
-      'title': AppStrings.catCarWasher,
-      'subtitle': AppStrings.catCarWasherDesc,
-      'icon': Icons.local_car_wash_rounded,
-    },
-    {
-      'title': AppStrings.catMechanic,
+      'title': 'Mechanic',
       'subtitle': AppStrings.catMechanicDesc,
       'icon': Icons.car_repair_rounded,
     },
+  ];
+
+  final List<Map<String, dynamic>> _mostBookedServices = [
+    {'title': 'Plumber', 'icon': Icons.plumbing_rounded, 'color': Color(0xFFE0F2FE)},
+    {'title': 'Electrician', 'icon': Icons.bolt_rounded, 'color': Color(0xFFFEF3C7)},
+    {'title': 'Carpenter', 'icon': Icons.carpenter_rounded, 'color': Color(0xFFFEE2E2)},
+    {'title': 'Painter', 'icon': Icons.format_paint_rounded, 'color': Color(0xFFE0E7FF)},
+    {'title': 'Mason', 'icon': Icons.foundation_rounded, 'color': Color(0xFFDCFCE7)},
+    {'title': 'Welder', 'icon': Icons.handyman_rounded, 'color': Color(0xFFF3E8FF)},
+    {'title': 'Roofer', 'icon': Icons.roofing_rounded, 'color': Color(0xFFFFEDD5)},
+    {'title': 'More', 'icon': Icons.grid_view_rounded, 'color': Color(0xFFF3F4F6)},
   ];
 
   @override
@@ -203,19 +214,19 @@ class _CustomerExploreTabState extends State<_CustomerExploreTab> {
       if (_selectedCategoryIndex > 0) {
         final categoryTitle =
             _categories[_selectedCategoryIndex]['title'] as String;
-        if (worker.serviceCategory.toLowerCase() !=
-            categoryTitle.toLowerCase()) {
+        if (!worker.serviceCategory
+                .toLowerCase()
+                .contains(categoryTitle.toLowerCase()) &&
+            !categoryTitle
+                .toLowerCase()
+                .contains(worker.serviceCategory.toLowerCase())) {
           return false;
         }
       }
 
       if (_searchQuery.isNotEmpty) {
-        final matchesName = worker.displayName.toLowerCase().contains(
-          _searchQuery,
-        );
-        final matchesCategory = worker.serviceCategory.toLowerCase().contains(
-          _searchQuery,
-        );
+        final matchesName = worker.displayName.toLowerCase().contains(_searchQuery);
+        final matchesCategory = worker.serviceCategory.toLowerCase().contains(_searchQuery);
         final matchesCity = worker.city.toLowerCase().contains(_searchQuery);
         final matchesSubcategory = worker.subCategories.any(
           (s) => s.toLowerCase().contains(_searchQuery),
@@ -238,654 +249,683 @@ class _CustomerExploreTabState extends State<_CustomerExploreTab> {
     final workers = _filteredWorkers;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              user != null
-                  ? 'Hello, ${user.name}'
-                  : 'KaamHub Customer Dashboard',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const Text(
-              'Sahiwal ➔ Lahore • Police Cleared Workers',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.account_circle_outlined),
-            tooltip: 'Account Profile',
-            onPressed: () {
-              Navigator.pushNamed(context, AppRoutes.profile);
-            },
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async => _fetchWorkers(),
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: AppConstants.paddingScreen,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Hero Gradient Banner Card
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppConstants.spaceL),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.primary,
-                      AppColors.primary.withAlpha(200),
-                      AppColors.secondary,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusL),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withAlpha(60),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: const Color(0xFFF9FAFB),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async => _fetchWorkers(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Greeting & Avatar Row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(40),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(
-                                Icons.verified_user_rounded,
-                                color: Colors.white,
-                                size: 14,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Police Verified Workers 🇵🇰',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.pushNamed(
-                              context,
-                              AppRoutes.createRequest,
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.error,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(
-                                  Icons.flash_on_rounded,
-                                  color: Colors.white,
-                                  size: 13,
-                                ),
-                                SizedBox(width: 3),
-                                Text(
-                                  '24/7 Urgent',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: const Color(0xFF2563EB).withAlpha(20),
+                          backgroundImage: (user?.photoUrl != null && user!.photoUrl!.isNotEmpty)
+                              ? NetworkImage(user.photoUrl!)
+                              : null,
+                          child: (user?.photoUrl == null || user!.photoUrl!.isEmpty)
+                              ? Text(
+                                  user?.name.isNotEmpty == true ? user!.name[0].toUpperCase() : 'A',
+                                  style: const TextStyle(
                                     fontWeight: FontWeight.w800,
+                                    color: Color(0xFF2563EB),
+                                    fontSize: 18,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Hello 👋',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey.shade600,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
+                            ),
+                            Text(
+                              user?.name ?? 'Alex Carter',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1F2937),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                const Icon(Icons.location_on, size: 12, color: Color(0xFF2563EB)),
+                                const SizedBox(width: 3),
+                                Text(
+                                  _currentServiceArea,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey.shade600,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+
+                    // Notification Bell Badge
+                    Stack(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(10),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Icons.notifications_outlined, size: 22, color: Color(0xFF374151)),
+                            onPressed: () {
+                              Navigator.pushNamed(context, AppRoutes.notifications);
+                            },
+                          ),
+                        ),
+                        Positioned(
+                          right: 4,
+                          top: 4,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF2563EB),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Text(
+                              '2',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Book Reliable Home Services\nIn Your City',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        height: 1.25,
+                  ],
+                ),
+                const SizedBox(height: 18),
+
+                // Search Bar + Filter Tune Button
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withAlpha(8),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: TextField(
+                          controller: _searchController,
+                          decoration: const InputDecoration(
+                            hintText: 'Search for any service...',
+                            hintStyle: TextStyle(
+                              color: Color(0xFF9CA3AF),
+                              fontSize: 14,
+                            ),
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              color: Color(0xFF6B7280),
+                            ),
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 12),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Plumber • Electrician • Mistri • Car Wash • AC Repair',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white70,
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(8),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.tune_rounded, color: Color(0xFF374151)),
+                        onPressed: () {
+                          // Filter modal / action
+                        },
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
+                const SizedBox(height: 20),
 
-              // Search Input Field
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(color: AppColors.cardBorder),
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  decoration: const InputDecoration(
-                    hintText: 'Search worker name, skill, or corridor city...',
-                    hintStyle: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 13,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: AppColors.textMuted,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Corridor City & Map Location Bar
-              InkWell(
-                onTap: () async {
-                  final result = await Navigator.pushNamed(
-                    context,
-                    AppRoutes.mapLocation,
-                  );
-                  if (result != null && result is Map) {
-                    setState(() {
-                      _currentServiceArea = result['address'] as String;
-                    });
-                  }
-                },
-                borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                child: Container(
-                  padding: const EdgeInsets.all(AppConstants.spaceM),
+                // Hero Discount Banner Card ("Save 25% Today!")
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withAlpha(15),
-                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                    border: Border.all(color: AppColors.primary.withAlpha(50)),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE0F2FE), Color(0xFFBAE6FD)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0284C7).withAlpha(20),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  child: Row(
+                  child: Stack(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.my_location_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: AppConstants.spaceM),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_locationService.isAutoDetected ? 'Auto-Detected GPS Location (Pakistan)' : 'Service Location (Tap to change on Map)',
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Save 25% Today!',
+                            style: TextStyle(
+                              color: Color(0xFFEA580C),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Exclusive discounts\non home service',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF0F172A),
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.pushNamed(context, AppRoutes.createRequest);
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFF97316),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                            ),
+                            icon: const Icon(Icons.calendar_today_rounded, size: 16),
+                            label: const Text(
+                              'Book Now',
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _currentServiceArea,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 14,
-                        color: AppColors.primary,
+                      Positioned(
+                        right: -10,
+                        bottom: -10,
+                        child: Container(
+                          width: 90,
+                          height: 90,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(60),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.engineering_rounded,
+                            size: 60,
+                            color: Color(0xFF0284C7),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: AppConstants.spaceL),
+                const SizedBox(height: 24),
 
-              // Category Section Title
-              const Text(
-                'Browse by Trade / Service',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceS),
-
-              // Categories horizontal list
-              SizedBox(
-                height: 44,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _categories.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final cat = _categories[index];
-                    final isSelected = _selectedCategoryIndex == index;
-                    return ChoiceChip(
-                      label: Text(cat['title'] as String),
-                      selected: isSelected,
-                      onSelected: (selected) {
-                        setState(() {
-                          _selectedCategoryIndex = index;
-                        });
+                // Section 1: "Most Booked Services" Grid
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Most Booked Services',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        setState(() => _selectedCategoryIndex = 0);
                       },
-                      selectedColor: AppColors.primary,
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? Colors.white
-                            : AppColors.textPrimary,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.normal,
+                      child: const Text(
+                        'View all',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Grid of 8 Service Categories
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 16,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.85,
+                  ),
+                  itemCount: _mostBookedServices.length,
+                  itemBuilder: (context, idx) {
+                    final item = _mostBookedServices[idx];
+                    return GestureDetector(
+                      onTap: () {
+                        final title = item['title'] as String;
+                        if (title == 'More') {
+                          setState(() => _selectedCategoryIndex = 0);
+                        } else {
+                          final matchIndex = _categories.indexWhere(
+                            (c) => (c['title'] as String).toLowerCase().contains(title.toLowerCase()),
+                          );
+                          setState(() {
+                            _selectedCategoryIndex = matchIndex != -1 ? matchIndex : 0;
+                          });
+                        }
+                      },
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: item['color'] as Color,
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withAlpha(5),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              item['icon'] as IconData,
+                              color: const Color(0xFF1F2937),
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item['title'] as String,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF4B5563),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
                 ),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
+                const SizedBox(height: 24),
 
-              // Active Category Description Banner
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(color: AppColors.cardBorder),
-                ),
-                child: Row(
+                // Section 2: "Most Popular Services" / Workers List
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(
-                      _categories[_selectedCategoryIndex]['icon'] as IconData,
-                      color: AppColors.primary,
-                      size: 22,
+                    const Text(
+                      'Most Popular Services',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1F2937),
+                      ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _categories[_selectedCategoryIndex]['subtitle']
-                            as String,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
+                    Text(
+                      '${workers.length} Available',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF6B7280),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: AppConstants.spaceL),
+                const SizedBox(height: 12),
 
-              // Workers Section Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Available Verified Workers (${workers.length})',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (_selectedCategoryIndex > 0 || _searchQuery.isNotEmpty)
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _selectedCategoryIndex = 0;
-                          _searchController.clear();
-                        });
-                      },
-                      child: const Text(
-                        'Show All',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spaceS),
-
-              // Workers List
-              if (_isLoadingWorkers)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (workers.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                    border: Border.all(color: AppColors.cardBorder),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.search_off_rounded,
-                        size: 48,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'No Workers Found',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Try choosing another trade category or clearing your search.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
+                // Horizontal Category Filter Pills
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _categories.length,
+                    separatorBuilder: (_, index) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final cat = _categories[index];
+                      final isSelected = _selectedCategoryIndex == index;
+                      return GestureDetector(
+                        onTap: () {
                           setState(() {
-                            _selectedCategoryIndex = 0;
-                            _searchController.clear();
+                            _selectedCategoryIndex = index;
                           });
                         },
-                        child: const Text('View All Corridor Workers'),
-                      ),
-                    ],
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isSelected ? const Color(0xFF2563EB) : Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFE5E7EB),
+                            ),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFF2563EB).withAlpha(40),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    )
+                                  ]
+                                : [],
+                          ),
+                          child: Text(
+                            cat['title'] as String,
+                            style: TextStyle(
+                              color: isSelected ? Colors.white : const Color(0xFF4B5563),
+                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: workers.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: AppConstants.spaceM),
-                  itemBuilder: (context, index) {
-                    final worker = workers[index];
-                    return _buildWorkerCard(worker);
-                  },
                 ),
-              const SizedBox(height: AppConstants.spaceXL),
-            ],
+                const SizedBox(height: 16),
+
+                // Workers List (Real-Time Firestore Data)
+                if (_isLoadingWorkers)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else if (workers.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.search_off_rounded, size: 44, color: Color(0xFF9CA3AF)),
+                        SizedBox(height: 10),
+                        Text(
+                          'No Workers Registered Yet',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Newly registered service providers will appear here in real-time.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: workers.length,
+                    separatorBuilder: (_, index) => const SizedBox(height: 14),
+                    itemBuilder: (context, index) {
+                      final worker = workers[index];
+                      return _buildDribbbleWorkerCard(worker);
+                    },
+                  ),
+                const SizedBox(height: 30),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildWorkerCard(WorkerModel worker) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        side: const BorderSide(color: AppColors.cardBorder),
+  Widget _buildDribbbleWorkerCard(WorkerModel worker) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(6),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        onTap: () {
-          Navigator.pushNamed(
-            context,
-            AppRoutes.workerProfile,
-            arguments: worker,
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spaceM),
-          child: Column(
+      child: Column(
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              // Avatar with Online Green Check Badge
+              Stack(
                 children: [
                   Container(
-                    width: 58,
-                    height: 58,
+                    width: 54,
+                    height: 54,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                      border: Border.all(color: AppColors.cardBorder),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: worker.profileImageUrl.isNotEmpty
                         ? Image.network(
                             worker.profileImageUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(
-                                  Icons.person_rounded,
-                                  size: 36,
-                                  color: AppColors.textSecondary,
-                                ),
+                            errorBuilder: (context, error, stackTrace) => const Icon(Icons.person, size: 32, color: Color(0xFF9CA3AF)),
                           )
-                        : const Icon(
-                            Icons.person_rounded,
-                            size: 36,
-                            color: AppColors.textSecondary,
-                          ),
+                        : const Icon(Icons.person, size: 32, color: Color(0xFF9CA3AF)),
                   ),
-                  const SizedBox(width: AppConstants.spaceM),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22C55E),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 14),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                worker.displayName,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.badgeApprovedBg,
-                                borderRadius: BorderRadius.circular(
-                                  AppConstants.radiusFull,
-                                ),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.verified_rounded,
-                                    size: 13,
-                                    color: AppColors.badgeApprovedText,
-                                  ),
-                                  SizedBox(width: 3),
-                                  Text(
-                                    'Verified',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.badgeApprovedText,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
                         Text(
-                          '${worker.serviceCategory} • ${worker.experienceYears} Years Exp',
+                          worker.displayName,
                           style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1F2937),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on,
-                              size: 14,
-                              color: AppColors.primary,
+                        // Category Pill Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFEDD5),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            worker.serviceCategory,
+                            style: const TextStyle(
+                              color: Color(0xFFEA580C),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
                             ),
-                            const SizedBox(width: 3),
-                            Text(
-                              worker.city,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              if (worker.subCategories.isNotEmpty) ...[
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: worker.subCategories.take(3).map((sub) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
+                    const SizedBox(height: 4),
+                    Text(
+                      'Rs. ${worker.startingRate.toInt()} / visit',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF2563EB),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.cardBorder),
-                      ),
-                      child: Text(
-                        sub,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-              ],
-
-              const Divider(height: 1),
-              const SizedBox(height: AppConstants.spaceS),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.star_rounded,
-                        size: 18,
-                        color: AppColors.accent,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${worker.averageRating} (${worker.reviewCount})',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    'From Rs. ${worker.startingRate.toInt()}/visit',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
                     ),
-                  ),
-                  const Row(
-                    children: [
-                      Text(
-                        'View Profile',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${worker.averageRating} (${worker.reviewCount} reviews)',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF6B7280),
+                          ),
                         ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 18,
-                        color: AppColors.primary,
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 14),
+
+          // Action Buttons: View Profile & Book Now
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.workerProfile,
+                      arguments: worker,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF374151),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    side: const BorderSide(color: Color(0xFFE5E7EB)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: const Icon(Icons.visibility_outlined, size: 16),
+                  label: const Text(
+                    'View Profile',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.createRequest,
+                      arguments: {'category': worker.serviceCategory},
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: const Icon(Icons.calendar_month_rounded, size: 16),
+                  label: const Text(
+                    'Book Now',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
