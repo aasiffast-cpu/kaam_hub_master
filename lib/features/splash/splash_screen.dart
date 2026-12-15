@@ -82,8 +82,8 @@ class _SplashScreenState extends State<SplashScreen>
           break;
       }
     } else {
-      // Not logged in — start with onboarding walkthrough (Next, Next, Next)
-      Navigator.pushReplacementNamed(context, AppRoutes.onboarding);
+      // Not logged in — show Welcome Auth Screen with Login & Sign Up options!
+      Navigator.pushReplacementNamed(context, AppRoutes.welcome);
     }
   }
 
