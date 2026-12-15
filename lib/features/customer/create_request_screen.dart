@@ -6,7 +6,6 @@ import '../../core/constants/app_constants.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_request_service.dart';
 import '../../services/image_picker_service.dart';
-import '../../services/mock_request_service.dart';
 
 /// Screen for customers to create a new structured service request.
 class CreateRequestScreen extends StatefulWidget {

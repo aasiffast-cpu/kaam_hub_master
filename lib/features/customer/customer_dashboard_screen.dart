@@ -12,8 +12,6 @@ import '../../services/auth_notifier.dart';
 import '../../services/location_service.dart';
 import '../../services/firestore_request_service.dart';
 import '../../services/firestore_worker_service.dart';
-import '../../services/mock_request_service.dart';
-import '../../services/mock_worker_service.dart';
 
 /// Full Customer Dashboard widget featuring bottom navigation with 4 tabs:
 /// 1. Home / Explore Services

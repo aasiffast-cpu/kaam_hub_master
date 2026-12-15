@@ -21,7 +21,7 @@ class FirestoreUserService {
       .orderBy('createdAt', descending: true)
       .snapshots()
       .map((snap) => snap.docs
-          .map((d) => UserModel.fromMap(d.data(), id: d.id))
+          .map((d) => UserModel.fromMap(d.data(), uid: d.id))
           .toList());
 
   /// Fetch all registered users once.
@@ -32,7 +32,7 @@ class FirestoreUserService {
           .orderBy('createdAt', descending: true)
           .get();
       return snap.docs
-          .map((d) => UserModel.fromMap(d.data(), id: d.id))
+          .map((d) => UserModel.fromMap(d.data(), uid: d.id))
           .toList();
     } catch (e) {
       debugPrint('[FirestoreUserService] Error loading users: $e');

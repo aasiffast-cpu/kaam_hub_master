@@ -4,7 +4,6 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/worker_model.dart';
 import '../../services/firestore_worker_service.dart';
-import '../../services/mock_worker_service.dart';
 
 /// Individual Public Worker Profile Screen.
 ///

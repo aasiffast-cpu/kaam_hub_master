@@ -7,7 +7,6 @@ import '../../models/user_role.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_worker_service.dart';
-import '../../services/mock_worker_service.dart';
 
 /// Service Provider (Worker) Dashboard widget with 4 dedicated tabs:
 /// 1. Jobs & Live Requests

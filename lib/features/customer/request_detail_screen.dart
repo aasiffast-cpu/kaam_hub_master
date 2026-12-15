@@ -5,7 +5,6 @@ import '../../core/constants/app_constants.dart';
 import '../../models/service_request_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_request_service.dart';
-import '../../services/mock_request_service.dart';
 import '../../services/mock_support_services.dart';
 import 'review_screen.dart';
 

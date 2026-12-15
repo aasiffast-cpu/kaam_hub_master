@@ -7,7 +7,6 @@ import '../../core/constants/app_strings.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_worker_service.dart';
-import '../../services/mock_worker_service.dart';
 
 /// Customer home screen with dynamic individual worker profiles.
 ///

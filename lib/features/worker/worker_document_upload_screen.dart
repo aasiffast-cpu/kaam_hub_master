@@ -10,7 +10,6 @@ import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_worker_service.dart';
 import '../../services/image_picker_service.dart';
-import '../../services/mock_worker_service.dart';
 
 /// Compulsory Document Upload Screen for Service Workers.
 ///

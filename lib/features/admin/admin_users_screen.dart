@@ -68,7 +68,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             final matchesSearch = _searchQuery.isEmpty ||
                 user.name.toLowerCase().contains(_searchQuery) ||
                 user.phoneNumber.contains(_searchQuery) ||
-                user.email.toLowerCase().contains(_searchQuery);
+                (user.email != null &&
+                    user.email!.toLowerCase().contains(_searchQuery));
             final matchesRole = _filterRole == 'All' ||
                 user.role.displayName == _filterRole;
             return matchesSearch && matchesRole;
@@ -198,6 +199,11 @@ class _UserTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final displayContact =
+        (user.email != null && user.email!.isNotEmpty)
+            ? user.email!
+            : user.phoneNumber;
+
     return Container(
       padding: const EdgeInsets.all(AppConstants.spaceM),
       decoration: BoxDecoration(
@@ -249,7 +255,7 @@ class _UserTile extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  user.email.isNotEmpty ? user.email : user.phoneNumber,
+                  displayContact,
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),

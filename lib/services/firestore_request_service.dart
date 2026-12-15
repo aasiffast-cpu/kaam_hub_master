@@ -133,6 +133,14 @@ class FirestoreRequestService {
 
   // ── Mutations ────────────────────────────────────────────────────────────
 
+  Future<void> updateStatus(
+      String requestId, ServiceRequestStatus status) async {
+    await _db.collection(_col).doc(requestId).set({
+      'status': status.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
   /// Create a new service booking request.
   Future<ServiceRequestModel> createRequest({
     required String customerId,

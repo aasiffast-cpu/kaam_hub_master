@@ -11,7 +11,6 @@ import '../../models/user_role.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_worker_service.dart';
 import '../../services/image_picker_service.dart';
-import '../../services/mock_worker_service.dart';
 
 /// User Profile screen with full Name editing, Profile Photo update, Firebase Status, and Language Toggle.
 class ProfileScreen extends StatefulWidget {

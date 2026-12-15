@@ -5,7 +5,6 @@ import '../../core/constants/app_constants.dart';
 import '../../models/service_request_model.dart';
 import '../../models/report_model.dart';
 import '../../services/firestore_request_service.dart';
-import '../../services/mock_request_service.dart';
 import '../../services/mock_support_services.dart';
 
 /// Admin screen for managing all service requests (overview + disputes).
@@ -62,12 +61,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Requests & Reports'),
-        actions: [
-          IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: _loadData),
-        ],
+        title: const Text('Manage Service Requests & Disputes'),
         bottom: TabBar(
           controller: _tabController,
           tabs: [
@@ -106,98 +100,43 @@ class _RequestListTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (requests.isEmpty) {
-      return const Center(child: Text('No requests yet.'));
+      return const Center(child: Text('No service requests found.'));
     }
     return ListView.separated(
       padding: AppConstants.paddingScreen,
       itemCount: requests.length,
-      separatorBuilder: (_, r) => const SizedBox(height: 8),
+      separatorBuilder: (_, r) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final req = requests[index];
-        return _RequestTile(request: req);
+        return Card(
+          child: ListTile(
+            title: Text('${req.serviceCategory} • ${req.customerName}'),
+            subtitle: Text(
+              '${req.serviceAddress} • Rs. ${req.quotedAmount?.toInt() ?? req.budgetMax?.toInt() ?? 0}',
+            ),
+            trailing: Chip(
+              label: Text(req.status.displayName,
+                  style: const TextStyle(fontSize: 11, color: Colors.white)),
+              backgroundColor: _statusColor(req.status),
+            ),
+          ),
+        );
       },
     );
   }
-}
 
-class _RequestTile extends StatelessWidget {
-  final ServiceRequestModel request;
-  const _RequestTile({required this.request});
-
-  Color get _statusColor {
-    switch (request.status) {
+  Color _statusColor(ServiceRequestStatus status) {
+    switch (status) {
       case ServiceRequestStatus.completed:
         return AppColors.success;
+      case ServiceRequestStatus.disputed:
       case ServiceRequestStatus.cancelled:
         return AppColors.error;
-      case ServiceRequestStatus.disputed:
-        return AppColors.warning;
       case ServiceRequestStatus.inProgress:
-        return AppColors.info;
+        return AppColors.secondary;
       default:
         return AppColors.primary;
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spaceM),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('#${request.id.substring(request.id.length - 6)}',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textMuted)),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: _statusColor.withAlpha(20),
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusFull),
-                ),
-                child: Text(request.status.displayName,
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: _statusColor)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(request.serviceCategory,
-              style: const TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w700)),
-          Text(
-            '${request.customerName} → ${request.workerName ?? 'Unassigned'}',
-            style: const TextStyle(
-                fontSize: 12, color: AppColors.textSecondary),
-          ),
-          Text(request.serviceAddress,
-              style: const TextStyle(
-                  fontSize: 12, color: AppColors.textSecondary)),
-          const SizedBox(height: 4),
-          Text(
-            _formatDate(request.createdAt),
-            style:
-                const TextStyle(fontSize: 11, color: AppColors.textMuted),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatDate(DateTime dt) {
-    return '${dt.day}/${dt.month}/${dt.year}  ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }
 }
 
@@ -205,7 +144,7 @@ class _RequestTile extends StatelessWidget {
 
 class _DisputeListTab extends StatelessWidget {
   final List<ServiceRequestModel> disputes;
-  final MockRequestService requestService;
+  final FirestoreRequestService requestService;
   final VoidCallback onRefresh;
 
   const _DisputeListTab({
@@ -221,97 +160,92 @@ class _DisputeListTab extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.check_circle_outline_rounded,
-                size: 56, color: AppColors.success),
-            SizedBox(height: 16),
-            Text('No active disputes!',
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w700)),
+            Icon(Icons.gavel_rounded, size: 56, color: AppColors.textMuted),
+            SizedBox(height: 12),
+            Text('No Active Disputes',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            SizedBox(height: 4),
+            Text('All customer and worker orders are running smoothly.',
+                style: TextStyle(color: AppColors.textSecondary)),
           ],
         ),
       );
     }
+
     return ListView.separated(
       padding: AppConstants.paddingScreen,
       itemCount: disputes.length,
-      separatorBuilder: (_, r) => const SizedBox(height: 10),
+      separatorBuilder: (_, r) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final req = disputes[index];
         return Container(
           padding: const EdgeInsets.all(AppConstants.spaceM),
           decoration: BoxDecoration(
-            color: AppColors.warning.withAlpha(10),
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppConstants.radiusM),
-            border: Border.all(color: AppColors.warning.withAlpha(60)),
+            border: Border.all(color: AppColors.error.withAlpha(80)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Icon(Icons.report_problem_rounded,
-                      color: AppColors.warning, size: 20),
-                  const SizedBox(width: 8),
-                  Text(req.serviceCategory,
+                  Text('DISPUTE #${req.id.substring(0, 8).toUpperCase()}',
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700)),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.error)),
+                  Text(_formatDate(req.createdAt),
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.textMuted)),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                  '${req.customerName} ↔ ${req.workerName ?? 'Provider'}',
+              const SizedBox(height: 8),
+              Text('${req.serviceCategory} • ${req.customerName}',
                   style: const TextStyle(
-                      fontSize: 13, color: AppColors.textSecondary)),
-              if (req.disputeReason != null)
-                Text('Reason: ${req.disputeReason}',
+                      fontSize: 15, fontWeight: FontWeight.w700)),
+              Text('Assigned Worker: ${req.workerName ?? 'Unassigned'}',
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary)),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withAlpha(15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text('Reason: ${req.disputeReason ?? "No reason specified."}',
                     style: const TextStyle(
-                        fontSize: 12, color: AppColors.error)),
-              const SizedBox(height: 10),
+                        fontSize: 12,
+                        color: AppColors.error,
+                        fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 12),
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        await requestService.cancelRequest(
-                          requestId: req.id,
-                          actorId: 'admin',
-                          reason: 'Admin resolved dispute - cancelled',
-                        );
-                        onRefresh();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Dispute resolved: Cancelled')));
-                        }
-                      },
-                      style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          side: const BorderSide(color: AppColors.error)),
-                      child: const Text('Cancel Request'),
-                    ),
+                  OutlinedButton(
+                    onPressed: () async {
+                      await requestService.updateStatus(
+                          req.id, ServiceRequestStatus.cancelled);
+                      onRefresh();
+                    },
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error),
+                    child: const Text('Cancel Request'),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        await requestService.completeJob(
-                          requestId: req.id,
-                          actorId: 'admin',
-                        );
-                        onRefresh();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content:
-                                      Text('Dispute resolved: Marked completed')));
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.success,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('Mark Complete'),
-                    ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () async {
+                      await requestService.updateStatus(
+                          req.id, ServiceRequestStatus.completed);
+                      onRefresh();
+                    },
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.success),
+                    child: const Text('Resolve & Complete'),
                   ),
                 ],
               ),
@@ -321,9 +255,13 @@ class _DisputeListTab extends StatelessWidget {
       },
     );
   }
+
+  String _formatDate(DateTime dt) {
+    return '${dt.day}/${dt.month}/${dt.year}  ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
 }
 
-// ─── Reports Tab ─────────────────────────────────────────────────────────────
+// ─── Reports Tab ────────────────────────────────────────────────────────────
 
 class _ReportsTab extends StatelessWidget {
   final List<ReportModel> reports;
@@ -336,114 +274,40 @@ class _ReportsTab extends StatelessWidget {
     required this.onRefresh,
   });
 
-  Color _statusColor(ReportStatus s) {
-    switch (s) {
-      case ReportStatus.resolved:
-        return AppColors.success;
-      case ReportStatus.dismissed:
-        return AppColors.textMuted;
-      case ReportStatus.underReview:
-        return AppColors.info;
-      default:
-        return AppColors.warning;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     if (reports.isEmpty) {
-      return const Center(child: Text('No reports filed.'));
+      return const Center(child: Text('No submitted reports.'));
     }
     return ListView.separated(
       padding: AppConstants.paddingScreen,
       itemCount: reports.length,
-      separatorBuilder: (_, r) => const SizedBox(height: 8),
+      separatorBuilder: (_, r) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        final report = reports[index];
-        return Container(
-          padding: const EdgeInsets.all(AppConstants.spaceM),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppConstants.radiusM),
-            border: Border.all(color: AppColors.cardBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Report against: ${report.reportedUserName}',
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700)),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: _statusColor(report.status).withAlpha(20),
-                      borderRadius: BorderRadius.circular(
-                          AppConstants.radiusFull),
-                    ),
-                    child: Text(report.status.displayName,
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: _statusColor(report.status))),
-                  ),
-                ],
+        final r = reports[index];
+        return Card(
+          child: ListTile(
+            title: Text('${r.reason} • ${r.reporterName}'),
+            subtitle: Text(r.details ?? 'No details provided'),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: r.status == ReportStatus.pending
+                    ? AppColors.error.withAlpha(20)
+                    : AppColors.success.withAlpha(20),
+                borderRadius: BorderRadius.circular(4),
               ),
-              const SizedBox(height: 4),
-              Text('By: ${report.reporterName}',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
-              Text('Reason: ${report.reason}',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
-              if (report.details != null)
-                Text(report.details!,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary)),
-              if (report.status == ReportStatus.pending) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          await reportService.updateReportStatus(
-                            reportId: report.id,
-                            status: ReportStatus.dismissed,
-                            adminNote: 'Reviewed and dismissed',
-                          );
-                          onRefresh();
-                        },
-                        style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.textSecondary),
-                        child: const Text('Dismiss'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          await reportService.updateReportStatus(
-                            reportId: report.id,
-                            status: ReportStatus.resolved,
-                            adminNote: 'Reviewed and resolved',
-                          );
-                          onRefresh();
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.success,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text('Resolve'),
-                      ),
-                    ),
-                  ],
+              child: Text(
+                r.status.displayName,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: r.status == ReportStatus.pending
+                      ? AppColors.error
+                      : AppColors.success,
                 ),
-              ],
-            ],
+              ),
+            ),
           ),
         );
       },
