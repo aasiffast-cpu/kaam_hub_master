@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../services/ai_chatbot_service.dart';
 
-/// KaamHub Support Assistant Screen offering executive home maintenance & booking helpdesk guidance.
+/// Screen 21: KaamHub Support Assistant screen matching KaamHub app screens.html.
 class AIChatbotScreen extends StatefulWidget {
   const AIChatbotScreen({super.key});
 
@@ -19,13 +20,14 @@ class _AIChatbotScreenState extends State<AIChatbotScreen> {
 
   final List<AIChatMessage> _messages = [];
   bool _isLoading = false;
+  String _selectedChip = 'Track my booking';
 
-  final List<String> _quickSuggestions = [
-    '💧 Leaking Pipe Repair',
-    '⚡ Electrical Short Circuit',
-    '❄️ AC Gas Refill Cost',
-    '🏷️ Service Price List',
-    '📋 How to Book a Service?',
+  final List<Map<String, dynamic>> _quickChips = [
+    {'label': 'Track my booking', 'icon': Icons.near_me_outlined},
+    {'label': 'Claim guarantee', 'icon': Icons.verified_user_outlined},
+    {'label': 'Payment help', 'icon': Icons.account_balance_wallet_outlined},
+    {'label': 'Talk to a human', 'icon': Icons.headset_mic_outlined},
+    {'label': 'اردو میں بات کریں', 'icon': null},
   ];
 
   @override
@@ -41,7 +43,7 @@ class _AIChatbotScreenState extends State<AIChatbotScreen> {
         _messages.add(
           AIChatMessage(
             text:
-                'Welcome to **KaamHub Customer Support Helpdesk**! How can I assist you today with home repairs, technician bookings, or service prices in your city?',
+                'Assalam o Alaikum! I am KaamHub’s assistant. What do you need help with?',
             isUser: false,
             timestamp: DateTime.now(),
           ),
@@ -58,122 +60,39 @@ class _AIChatbotScreenState extends State<AIChatbotScreen> {
   }
 
   Future<void> _handleSend([String? presetPrompt]) async {
-    final prompt = presetPrompt ?? _promptController.text.trim();
+    final prompt = (presetPrompt ?? _promptController.text).trim();
     if (prompt.isEmpty) return;
-
     if (presetPrompt == null) _promptController.clear();
 
-    final userMsg = AIChatMessage(
-      text: prompt,
-      isUser: true,
-      timestamp: DateTime.now(),
-    );
-
     setState(() {
-      _messages.add(userMsg);
+      _messages.add(AIChatMessage(
+        text: prompt,
+        isUser: true,
+        timestamp: DateTime.now(),
+      ));
       _isLoading = true;
     });
-
     _scrollToBottom();
 
-    final responseText = await _aiService.getResponse(prompt);
-
+    final reply = await _aiService.getResponse(prompt);
     if (!mounted) return;
-
     setState(() {
-      _messages.add(
-        AIChatMessage(
-          text: responseText,
-          isUser: false,
-          timestamp: DateTime.now(),
-        ),
-      );
+      _messages.add(AIChatMessage(
+        text: reply,
+        isUser: false,
+        timestamp: DateTime.now(),
+      ));
       _isLoading = false;
     });
-
     _scrollToBottom();
-  }
-
-  void _showApiKeyDialog() {
-    final apiKeyController =
-        TextEditingController(text: _aiService.apiKey ?? '');
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.tune_rounded, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text('Support API Settings'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Enter your custom AI Model API Key to link live cloud completions:',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: apiKeyController,
-              decoration: const InputDecoration(
-                labelText: 'API Access Key',
-                hintText: 'Enter API key',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.key_rounded),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await _aiService.clearApiKey();
-              if (ctx.mounted) Navigator.pop(ctx);
-              setState(() {});
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Reset to default key.')),
-                );
-              }
-            },
-            child: const Text('Reset', style: TextStyle(color: Colors.red)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final key = apiKeyController.text.trim();
-              if (key.isNotEmpty) {
-                await _aiService.saveApiKey(key);
-                setState(() {});
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('⚡ API Key updated successfully!'),
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Save & Connect'),
-          ),
-        ],
-      ),
-    );
   }
 
   void _scrollToBottom() {
-    Future.delayed(const Duration(milliseconds: 150), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
         );
       }
@@ -183,266 +102,245 @@ class _AIChatbotScreenState extends State<AIChatbotScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
           children: [
+            // White Header
             Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(25),
-                shape: BoxShape.circle,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(bottom: BorderSide(color: AppColors.cardBorder)),
               ),
-              child: const Icon(
-                Icons.support_agent_rounded,
-                color: AppColors.primary,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'KaamHub Support Assistant',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  'Online • Official Customer Helpdesk',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.success,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.tune_rounded,
-              color: AppColors.primary,
-            ),
-            tooltip: 'Support Settings',
-            onPressed: _showApiKeyDialog,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Header Status Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.primary.withAlpha(15),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.headset_mic_rounded,
-                  size: 16,
-                  color: AppColors.primary,
-                ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Welcome to KaamHub Helpdesk! Ask about home maintenance services, repair estimates, or bookings.',
-                    style: TextStyle(
-                      fontSize: 11,
+              child: Row(
+                children: [
+                  const KhBackButton(),
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.smart_toy_outlined,
                       color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
+                      size: 24,
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-
-          // Suggested Action Chips
-          Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              scrollDirection: Axis.horizontal,
-              itemCount: _quickSuggestions.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final suggestion = _quickSuggestions[index];
-                return ActionChip(
-                  label: Text(
-                    suggestion,
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                  onPressed: () => _handleSend(suggestion),
-                );
-              },
-            ),
-          ),
-
-          // Messages List View
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(AppConstants.spaceM),
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final msg = _messages[index];
-                return _AIChatBubble(message: msg);
-              },
-            ),
-          ),
-
-          if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'KaamHub Assistant is responding...',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'KaamHub Support Assistant',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'AI assistant · replies instantly',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-
-          // Message Input Field
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.cardBorder)),
+            Expanded(
+              child: ListView(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                children: [
+                  ..._messages.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final msg = entry.value;
+                    if (idx == 0) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _AssistantBubble(text: msg.text),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _quickChips.map((chip) {
+                              final label = chip['label'] as String;
+                              return KhFilterPill(
+                                label: label,
+                                icon: chip['icon'] as IconData?,
+                                selected: _selectedChip == label,
+                                onTap: () {
+                                  setState(() => _selectedChip = label);
+                                  if (label == 'Claim guarantee') {
+                                    Navigator.pushNamed(
+                                        context, AppRoutes.guaranteeClaim);
+                                  } else {
+                                    _handleSend(label);
+                                  }
+                                },
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      );
+                    }
+                    if (msg.isUser) {
+                      return Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 260),
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: const BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(16),
+                              topRight: Radius.circular(16),
+                              bottomLeft: Radius.circular(16),
+                              bottomRight: Radius.circular(4),
+                            ),
+                          ),
+                          child: Text(
+                            msg.text,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return _AssistantBubble(text: msg.text);
+                  }),
+                  if (_isLoading)
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            child: SafeArea(
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
+                'AI answers can be wrong. Tap “Talk to a human” for our team.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.cardBorder)),
+              ),
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _promptController,
-                      decoration: InputDecoration(
-                        hintText: 'Ask about home services, pricing, or repairs...',
-                        hintStyle: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 13,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide:
-                              const BorderSide(color: AppColors.cardBorder),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide:
-                              const BorderSide(color: AppColors.cardBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide:
-                              const BorderSide(color: AppColors.primary),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+                    child: SizedBox(
+                      height: 46,
+                      child: TextField(
+                        controller: _promptController,
+                        onSubmitted: (_) => _handleSend(),
+                        decoration: InputDecoration(
+                          hintText: 'Type your question',
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(23),
+                            borderSide: const BorderSide(
+                                color: AppColors.cardBorder, width: 1.5),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(23),
+                            borderSide: const BorderSide(
+                                color: AppColors.cardBorder, width: 1.5),
+                          ),
                         ),
                       ),
-                      onSubmitted: (_) => _handleSend(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: _isLoading ? null : () => _handleSend(),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: _isLoading
-                            ? AppColors.textMuted
-                            : AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.send_rounded,
-                        color: Colors.white,
-                        size: 20,
+                  Material(
+                    color: AppColors.primary,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      onTap: () => _handleSend(),
+                      customBorder: const CircleBorder(),
+                      child: const SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(Icons.send_rounded,
+                            color: Colors.white, size: 20),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _AIChatBubble extends StatelessWidget {
-  final AIChatMessage message;
-
-  const _AIChatBubble({required this.message});
+class _AssistantBubble extends StatelessWidget {
+  final String text;
+  const _AssistantBubble({required this.text});
 
   @override
   Widget build(BuildContext context) {
-    final isUser = message.isUser;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        mainAxisAlignment:
-            isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!isUser)
-            Container(
-              padding: const EdgeInsets.all(6),
-              margin: const EdgeInsets.only(right: 8),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(20),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.support_agent_rounded,
-                color: AppColors.primary,
-                size: 18,
-              ),
-            ),
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: isUser
-                    ? AppColors.primary
-                    : AppColors.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(16),
-                  topRight: const Radius.circular(16),
-                  bottomLeft: Radius.circular(isUser ? 16 : 4),
-                  bottomRight: Radius.circular(isUser ? 4 : 16),
-                ),
-                border: isUser ? null : Border.all(color: AppColors.cardBorder),
-              ),
-              child: Text(
-                message.text,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.4,
-                  color: isUser ? Colors.white : AppColors.textPrimary,
-                ),
-              ),
-            ),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 296),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(16),
+            topRight: Radius.circular(16),
+            bottomLeft: Radius.circular(4),
+            bottomRight: Radius.circular(16),
           ),
-          if (isUser) const SizedBox(width: 8),
-        ],
+          border: Border.all(color: AppColors.cardBorder),
+        ),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 15,
+            color: AppColors.textPrimary,
+            height: 1.4,
+          ),
+        ),
       ),
     );
   }

@@ -1,302 +1,373 @@
+import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_localizations.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/message_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firebase_chat_service.dart';
 import '../../services/mock_chat_service.dart';
-import 'chat_screen.dart';
 
-/// Real-time Message Lobby / Conversations list for both Customer and Service Provider.
+/// Screen 19: Chat list matching KaamHub app screens.html.
 class ChatListScreen extends StatefulWidget {
   final AuthNotifier? authNotifier;
+  final bool embedded;
 
-  const ChatListScreen({super.key, this.authNotifier});
+  const ChatListScreen({
+    super.key,
+    this.authNotifier,
+    this.embedded = false,
+  });
 
   @override
   State<ChatListScreen> createState() => _ChatListScreenState();
 }
 
 class _ChatListScreenState extends State<ChatListScreen> {
-  final FirebaseChatService _firebaseChatService = FirebaseChatService();
   final MockChatService _mockChatService = MockChatService();
+  final TextEditingController _searchController = TextEditingController();
 
   List<ConversationModel> _mockConversations = [];
-  bool _isLoadingMock = true;
+  String _searchQuery = '';
 
-  String get _currentUserId =>
-      widget.authNotifier?.currentUser?.uid ?? '';
+  String get _currentUserId {
+    final uid = widget.authNotifier?.currentUser?.uid;
+    if (uid != null && uid.isNotEmpty) return uid;
+    if (Firebase.apps.isNotEmpty) {
+      final fbUid = fb_auth.FirebaseAuth.instance.currentUser?.uid;
+      if (fbUid != null && fbUid.isNotEmpty) return fbUid;
+    }
+    return 'cust_1';
+  }
 
   bool get _isFirebaseActive => Firebase.apps.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    if (!_isFirebaseActive) {
-      _loadMockConversations();
-    }
+    _loadMockConversations();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadMockConversations() async {
-    setState(() => _isLoadingMock = true);
     final convs = await _mockChatService.getConversationsForUser(_currentUserId);
     if (mounted) {
-      setState(() {
-        _mockConversations = convs;
-        _isLoadingMock = false;
-      });
+      setState(() => _mockConversations = convs);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isFirebaseActive) {
-      return StreamBuilder<List<ConversationModel>>(
-        stream: _firebaseChatService.conversationsStream(_currentUserId),
-        builder: (context, snapshot) {
-          final convs = snapshot.data ?? [];
+    final loc = AppLocalizations.of(context);
 
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Message Lobby'),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded),
-                  onPressed: () => setState(() {}),
-                ),
-              ],
-            ),
-            body: snapshot.connectionState == ConnectionState.waiting
-                ? const Center(child: CircularProgressIndicator())
-                : convs.isEmpty
-                    ? _buildEmptyLobbyState()
-                    : ListView.separated(
-                        padding: AppConstants.paddingScreen,
-                        itemCount: convs.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final conv = convs[index];
-                          final otherName = conv.otherPartyName(_currentUserId);
-                          return _ConversationCard(
-                            conversation: conv,
-                            otherPartyName: otherName,
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => ChatScreen(
-                                    conversationId: conv.id,
-                                    otherPartyName: otherName,
-                                    authNotifier: widget.authNotifier,
-                                  ),
-                                ),
-                              );
-                              setState(() {});
-                            },
-                          );
-                        },
-                      ),
-          );
-        },
-      );
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Message Lobby'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadMockConversations,
-          ),
-        ],
-      ),
-      body: _isLoadingMock
-          ? const Center(child: CircularProgressIndicator())
-          : _mockConversations.isEmpty
-              ? _buildEmptyLobbyState()
-              : RefreshIndicator(
-                  onRefresh: _loadMockConversations,
-                  child: ListView.separated(
-                    padding: AppConstants.paddingScreen,
-                    itemCount: _mockConversations.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final conv = _mockConversations[index];
-                      final otherName = conv.otherPartyName(_currentUserId);
-                      return _ConversationCard(
-                        conversation: conv,
-                        otherPartyName: otherName,
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ChatScreen(
-                                conversationId: conv.id,
-                                otherPartyName: otherName,
-                                authNotifier: widget.authNotifier,
-                              ),
-                            ),
-                          );
-                          _loadMockConversations();
-                        },
-                      );
-                    },
-                  ),
-                ),
-    );
-  }
-
-  Widget _buildEmptyLobbyState() {
-    return const Center(
+    final body = SafeArea(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.chat_bubble_outline_rounded,
-            size: 56,
-            color: AppColors.textMuted,
-          ),
-          SizedBox(height: 16),
-          Text(
-            'No conversations in Lobby',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
+          KhHeader(title: loc.chats, showBack: !widget.embedded),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+            child: KhInputBox(
+              controller: _searchController,
+              hintText: loc.isUrdu ? 'چیٹس تلاش کریں' : 'Search chats',
+              icon: Icons.search_rounded,
+              onChanged: (v) => setState(() => _searchQuery = v.trim()),
             ),
           ),
-          SizedBox(height: 6),
-          Text(
-            'Message a service provider or customer to start chatting.',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+          Expanded(
+            child: _isFirebaseActive
+                ? StreamBuilder<List<ConversationModel>>(
+                    stream: FirebaseChatService()
+                        .conversationsStream(_currentUserId),
+                    builder: (context, snap) {
+                      if (snap.hasError) {
+                        debugPrint(
+                            '[ChatListScreen] conversationsStream error: ${snap.error}');
+                        return _buildList(
+                          _mockConversations,
+                          loc,
+                          statusBanner:
+                              'Live Firestore chat index/rules note: ${snap.error}',
+                        );
+                      }
+                      if (snap.connectionState == ConnectionState.waiting &&
+                          !snap.hasData) {
+                        return const Center(
+                          child: CircularProgressIndicator(
+                              color: AppColors.primary),
+                        );
+                      }
+                      final convs = snap.data ?? [];
+                      return _buildList(convs, loc);
+                    },
+                  )
+                : _buildList(_mockConversations, loc),
           ),
         ],
       ),
     );
+
+    if (widget.embedded) return body;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: body,
+    );
   }
-}
 
-class _ConversationCard extends StatelessWidget {
-  final ConversationModel conversation;
-  final String otherPartyName;
-  final VoidCallback onTap;
+  Widget _buildList(
+    List<ConversationModel> conversations,
+    AppLocalizations loc, {
+    String? statusBanner,
+  }) {
+    final q = _searchQuery.toLowerCase();
+    final filtered = conversations.where((c) {
+      if (q.isEmpty) return true;
+      return c.workerName.toLowerCase().contains(q) ||
+          c.customerName.toLowerCase().contains(q) ||
+          (c.lastMessage ?? '').toLowerCase().contains(q);
+    }).toList();
 
-  const _ConversationCard({
-    required this.conversation,
-    required this.otherPartyName,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        side: const BorderSide(color: AppColors.cardBorder),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spaceM),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      children: [
+        // Pinned Support Assistant Card
+        KhCard(
+          radius: AppConstants.radius16,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          onTap: () => Navigator.pushNamed(context, AppRoutes.aiChatbot),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: AppColors.primary.withAlpha(20),
-                child: Text(
-                  otherPartyName.isNotEmpty
-                      ? otherPartyName[0].toUpperCase()
-                      : '?',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primary,
-                  ),
+              Container(
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryTint,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.smart_toy_outlined,
+                  size: 24,
+                  color: AppColors.primary,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          otherPartyName,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        if (conversation.lastMessageAt != null)
-                          Text(
-                            _formatTime(conversation.lastMessageAt!),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textMuted,
+                        const Expanded(
+                          child: Text(
+                            'KaamHub Support Assistant',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
                           ),
+                        ),
+                        const Text(
+                          'Now',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      conversation.lastMessage?.isNotEmpty == true
-                          ? conversation.lastMessage!
-                          : 'Chat started. Send a message!',
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Ask about bookings, payments, guarantee',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: 14,
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    if (conversation.requestId != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.link_rounded,
-                              size: 12,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Request #${conversation.requestId}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 10),
+        if (statusBanner != null) ...[
+          KhCard(
+            color: AppColors.amberBg,
+            borderColor: AppColors.amberBorder,
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              statusBanner,
+              style: const TextStyle(fontSize: 12, color: AppColors.amberText),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Center(
+              child: Text(
+                'No conversations yet. Tap Chat on a worker or booking to start live messaging.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+              ),
+            ),
+          ),
+        ...List.generate(filtered.length, (idx) {
+          final conv = filtered[idx];
+          final otherName = conv.otherPartyName(_currentUserId);
+          final avatarBg = idx % 3 == 0
+              ? AppColors.primaryTint
+              : idx % 3 == 1
+                  ? AppColors.verifiedBg
+                  : AppColors.amberBg;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: KhCard(
+              radius: AppConstants.radius16,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () {
+                Navigator.pushNamed(
+                  context,
+                  AppRoutes.chatConversation,
+                  arguments: {
+                    'conversationId': conv.id,
+                    'otherPartyName': otherName,
+                  },
+                );
+              },
+              child: Row(
+                children: [
+                  KhAvatar(
+                    name: otherName,
+                    size: 52,
+                    backgroundColor: avatarBg,
+                    showOnlineDot: idx == 0,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                otherName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _formatTime(conv.lastMessageAt),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                conv.lastMessage ?? 'Tap to chat',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: idx == 0
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: idx == 0
+                                      ? AppColors.textPrimary
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            if (idx == 0)
+                              Container(
+                                margin: const EdgeInsets.only(left: 8),
+                                constraints: const BoxConstraints(minWidth: 22),
+                                height: 22,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 6),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: const Center(
+                                  child: Text(
+                                    '2',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 4),
+        KhCard(
+          color: AppColors.primaryTint,
+          borderColor: AppColors.primaryTintBorder,
+          padding: const EdgeInsets.all(12),
+          child: const Row(
+            children: [
+              Icon(Icons.videocam_outlined,
+                  size: 20, color: AppColors.primary),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Share photos and videos in any chat to show the problem clearly.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  String _formatTime(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-    if (diff.inHours < 24) return '${diff.inHours}h';
-    return '${diff.inDays}d';
+  String _formatTime(DateTime? dt) {
+    if (dt == null) return 'Today';
+    final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+    final m = dt.minute.toString().padLeft(2, '0');
+    final suffix = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$h:$m $suffix';
   }
 }

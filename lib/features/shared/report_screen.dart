@@ -1,9 +1,11 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_report_service.dart';
+import '../../services/mock_support_services.dart';
 
 /// Screen for filing complaints/reports against suspicious activity or users.
 class ReportScreen extends StatefulWidget {
@@ -27,7 +29,6 @@ class ReportScreen extends StatefulWidget {
 }
 
 class _ReportScreenState extends State<ReportScreen> {
-  final FirestoreReportService _reportService = FirestoreReportService();
   final TextEditingController _detailsController = TextEditingController();
 
   String _selectedReason = 'Overcharging / Off-platform Payment Request';
@@ -53,34 +54,39 @@ class _ReportScreenState extends State<ReportScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      await _reportService.submitReport(
-        reporterId: user?.uid ?? '',
-        reporterName: user?.name ?? 'Anonymous User',
-        reportedUserId: widget.reportedUserId,
-        reportedUserName: widget.reportedUserName,
-        reason: _selectedReason,
-        details: _detailsController.text.trim().isEmpty
-            ? null
-            : _detailsController.text.trim(),
-        conversationId: widget.conversationId,
-        requestId: widget.requestId,
-      );
+      if (Firebase.apps.isNotEmpty) {
+        await FirestoreReportService().submitReport(
+          reporterId: user?.uid ?? '',
+          reporterName: user?.name ?? 'Anonymous User',
+          reportedUserId: widget.reportedUserId,
+          reportedUserName: widget.reportedUserName,
+          reason: _selectedReason,
+          details: _detailsController.text.trim().isEmpty
+              ? null
+              : _detailsController.text.trim(),
+          conversationId: widget.conversationId,
+          requestId: widget.requestId,
+        );
+      } else {
+        await MockReportService().submitReport(
+          reporterId: user?.uid ?? '',
+          reporterName: user?.name ?? 'Anonymous User',
+          reportedUserId: widget.reportedUserId,
+          reportedUserName: widget.reportedUserName,
+          reason: _selectedReason,
+          details: _detailsController.text.trim().isEmpty
+              ? null
+              : _detailsController.text.trim(),
+          conversationId: widget.conversationId,
+          requestId: widget.requestId,
+        );
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          backgroundColor: AppColors.success,
-          content: Row(
-            children: [
-              Icon(Icons.shield_outlined, color: Colors.white),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Report submitted successfully. KaamHub Admin will review it.',
-                ),
-              ),
-            ],
-          ),
+          backgroundColor: AppColors.primary,
+          content: Text('Report submitted successfully. KaamHub Admin will review it.'),
         ),
       );
       Navigator.pop(context, true);
@@ -88,7 +94,7 @@ class _ReportScreenState extends State<ReportScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: AppColors.error,
+            backgroundColor: AppColors.emergency,
             content: Text('Failed to submit report: $e'),
           ),
         );
@@ -101,140 +107,108 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Report ${widget.reportedUserName}')),
-      body: SingleChildScrollView(
-        padding: AppConstants.paddingScreen,
+      backgroundColor: AppColors.background,
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: AppConstants.spaceS),
-            Container(
-              padding: const EdgeInsets.all(AppConstants.spaceM),
-              decoration: BoxDecoration(
-                color: AppColors.error.withAlpha(15),
-                borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                border: Border.all(color: AppColors.error.withAlpha(40)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.shield, color: AppColors.error, size: 28),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Filing Report against ${widget.reportedUserName}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.error,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Reports are confidential and inspected by KaamHub Administrators.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppConstants.spaceL),
-
-            const Text(
-              'Select Primary Reason:',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Column(
-              children: _reportReasons.map((reason) {
-                final isSelected = _selectedReason == reason;
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedReason = reason),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppColors.error.withAlpha(15) : AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                      border: Border.all(
-                        color: isSelected ? AppColors.error : AppColors.cardBorder,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                          color: isSelected ? AppColors.error : AppColors.textMuted,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            reason,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                              color: isSelected ? AppColors.error : AppColors.textPrimary,
+            KhHeader(title: 'Report ${widget.reportedUserName}'),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    KhCard(
+                      color: AppColors.emergencyBg,
+                      borderColor: AppColors.emergencyBorder,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.shield_outlined, color: AppColors.emergency, size: 26),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Filing report against ${widget.reportedUserName}',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.emergencyDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'Reports are confidential and inspected by KaamHub Administrators.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: AppConstants.spaceM),
-
-            const Text(
-              'Additional Incident Details (Optional):',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _detailsController,
-              maxLines: 4,
-              decoration: InputDecoration(
-                hintText:
-                    'Provide any details, timestamps, or quotes related to this issue...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                ),
-                contentPadding: const EdgeInsets.all(14),
-              ),
-            ),
-            const SizedBox(height: AppConstants.spaceXL),
-
-            SizedBox(
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: _isSubmitting ? null : _submitReport,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  ),
-                ),
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.flag_rounded),
-                label: Text(
-                  _isSubmitting ? 'Submitting Report...' : 'Submit Official Report',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Select primary reason',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ..._reportReasons.map((reason) {
+                      final isSelected = _selectedReason == reason;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: KhCard(
+                          onTap: () => setState(() => _selectedReason = reason),
+                          color: isSelected ? AppColors.emergencyBg : AppColors.surface,
+                          borderColor: isSelected ? AppColors.emergency : AppColors.cardBorder,
+                          borderWidth: isSelected ? 1.5 : 1,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Icon(
+                                isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                                color: isSelected ? AppColors.emergency : AppColors.textMuted,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  reason,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                    color: isSelected ? AppColors.emergencyDark : AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 12),
+                    KhInputBox(
+                      controller: _detailsController,
+                      label: 'Additional incident details (optional)',
+                      hintText: 'Provide details, timestamps, or quotes related to this issue...',
+                      maxLines: 4,
+                    ),
+                    const SizedBox(height: 20),
+                    KhActionButton.emergency(
+                      label: _isSubmitting ? 'Submitting...' : 'Submit official report',
+                      icon: Icons.flag_rounded,
+                      isLoading: _isSubmitting,
+                      onPressed: _isSubmitting ? null : _submitReport,
+                    ),
+                  ],
                 ),
               ),
             ),

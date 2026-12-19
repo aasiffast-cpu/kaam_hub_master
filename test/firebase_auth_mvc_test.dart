@@ -94,6 +94,7 @@ void main() {
         password: 'secret123',
         initialRole: UserRole.worker,
       );
+      await mockAuth.reloadEmailVerificationStatus();
       await mockAuth.signOut();
 
       final authNotifier = AuthNotifier(authService: mockAuth);
@@ -112,12 +113,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Forgot Password?'));
       await tester.pumpAndSettle();
-      expect(find.text('Forgot Your Password?'), findsOneWidget);
-      expect(find.text('Send Password Reset Link'), findsOneWidget);
+      expect(find.text('Forgot your password?'), findsOneWidget);
+      expect(find.text('Send reset link'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Back to Login'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Back to Login'));
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
 
       // Enter registered Email & Password and log in
@@ -136,10 +135,10 @@ void main() {
 
       // Redirected to Worker Dashboard
       expect(authNotifier.isAuthenticated, isTrue);
-      expect(find.text('Active Jobs'), findsOneWidget);
+      expect(find.text('Earned today'), findsOneWidget);
     });
 
-    testWidgets('SignUp screen validates Full Name, Email, Password, Confirm Password', (
+    testWidgets('SignUp screen validates Full name, Email address, Password, Confirm password', (
       WidgetTester tester,
     ) async {
       final mockAuth = MockAuthService();
@@ -153,18 +152,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Full Name'), findsOneWidget);
-      expect(find.text('Email Address'), findsOneWidget);
+      expect(find.text('Full name'), findsOneWidget);
+      expect(find.text('Email address'), findsOneWidget);
       expect(find.text('Password'), findsOneWidget);
-      expect(find.text('Confirm Password'), findsOneWidget);
+      expect(find.text('Confirm password'), findsOneWidget);
 
       // Submit empty form triggers field validators
-      await tester.ensureVisible(find.text('Create Account & Verify Email'));
-      await tester.tap(find.text('Create Account & Verify Email'));
+      final submitBtn = find.text('Create account').last;
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
       expect(find.text('Please enter your full name'), findsOneWidget);
-      expect(find.text('Please enter your email address'), findsOneWidget);
+      expect(find.text('Please enter a valid email address'), findsOneWidget);
     });
   });
 }

@@ -3,12 +3,10 @@ import 'package:get/get.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/widgets/app_text_field.dart';
-import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../services/auth_notifier.dart';
 
-/// MVC/GetX Forgot Password View allowing users to reset their password via email.
+/// Forgot Password screen styled in the KaamHub design system.
 class ForgotPasswordScreen extends StatefulWidget {
   final AuthNotifier? authNotifier;
 
@@ -75,136 +73,108 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset Password')),
+      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: AppConstants.paddingScreen,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: AppConstants.spaceL),
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withAlpha(20),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.lock_reset_rounded,
-                      color: AppColors.primary,
-                      size: 38,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-                const Text(
-                  'Forgot Your Password?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceXS),
-                const Text(
-                  'Enter your registered email address and Firebase Authentication will send you a password reset link.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: AppColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceXL),
-                AppTextField(
-                  controller: _emailController,
-                  label: 'Registered Email Address',
-                  hintText: 'student@university.edu.pk',
-                  keyboardType: TextInputType.emailAddress,
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  validator: (val) {
-                    final text = val?.trim() ?? '';
-                    if (text.isEmpty) {
-                      return 'Please enter your email address';
-                    }
-                    if (!GetUtils.isEmail(text)) {
-                      return 'Please enter a valid email address';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-                if (_errorMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(AppConstants.spaceM),
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withAlpha(20),
-                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                    ),
-                    child: Text(
-                      _errorMessage!,
-                      style: const TextStyle(
-                        color: AppColors.error,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceM),
-                ],
-                if (_successMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(AppConstants.spaceM),
-                    decoration: BoxDecoration(
-                      color: AppColors.badgeApprovedBg,
-                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                      border: Border.all(
-                        color: AppColors.badgeApprovedText.withAlpha(60),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.mark_email_read_outlined,
-                          color: AppColors.badgeApprovedText,
+        child: Column(
+          children: [
+            const KhHeader(title: 'Reset password'),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryTint,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: const Icon(
+                            Icons.lock_reset_rounded,
+                            color: AppColors.primary,
+                            size: 36,
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Forgot your password?',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Enter your registered email address and we will send you a password reset link.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      KhInputBox(
+                        controller: _emailController,
+                        label: 'Email address',
+                        hintText: 'ahmed@example.com',
+                        icon: Icons.email_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                        validator: (v) => (v == null || !v.contains('@'))
+                            ? 'Enter a valid email address'
+                            : null,
+                      ),
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: 14),
+                        KhCard(
+                          color: AppColors.emergencyBg,
+                          borderColor: AppColors.emergencyBorder,
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.emergencyDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_successMessage != null) ...[
+                        const SizedBox(height: 14),
+                        KhCard(
+                          color: AppColors.primaryTint,
+                          borderColor: AppColors.primaryTintBorder,
+                          padding: const EdgeInsets.all(12),
                           child: Text(
                             _successMessage!,
                             style: const TextStyle(
-                              color: AppColors.badgeApprovedText,
                               fontSize: 13,
+                              color: AppColors.primaryDark,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceM),
-                ],
-                PrimaryButton(
-                  text: 'Send Password Reset Link',
-                  icon: Icons.send_rounded,
-                  isLoading: _isLoading,
-                  onPressed: _handleResetPassword,
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Back to Login',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                      const SizedBox(height: 20),
+                      KhActionButton.primary(
+                        label: 'Send reset link',
+                        isLoading: _isLoading,
+                        onPressed: _handleResetPassword,
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 
-/// Screen showing provider's application/verification status.
+/// Screen 25: Verification pending / status screen for worker onboarding.
 class WorkerApplicationStatusScreen extends StatelessWidget {
   final WorkerModel? worker;
   final AuthNotifier? authNotifier;
@@ -19,291 +20,266 @@ class WorkerApplicationStatusScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = worker?.verificationStatus ?? WorkerVerificationStatus.pending;
+    final phone = worker?.phoneNumber ??
+        authNotifier?.currentUser?.phoneNumber ??
+        '+92 300 1234567';
+
+    final isApproved = status == WorkerVerificationStatus.approved;
+    final isRejected = status == WorkerVerificationStatus.rejected;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Verification Status')),
-      body: SingleChildScrollView(
-        padding: AppConstants.paddingScreen,
+      backgroundColor: AppColors.background,
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const SizedBox(height: AppConstants.spaceL),
-
-            // Status Icon
-            Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                color: _statusColor(status).withAlpha(20),
-                shape: BoxShape.circle,
-                border: Border.all(
-                    color: _statusColor(status).withAlpha(80), width: 2),
-              ),
-              child: Icon(_statusIcon(status),
-                  color: _statusColor(status), size: 46),
-            ),
-            const SizedBox(height: AppConstants.spaceM),
-
-            Text(
-              _statusTitle(status),
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: _statusColor(status),
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppConstants.spaceS),
-            Text(
-              _statusMessage(status, worker?.rejectionReason),
-              style: const TextStyle(
-                  fontSize: 14, color: AppColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppConstants.spaceXL),
-
-            // Document checklist
-            Container(
-              padding: const EdgeInsets.all(AppConstants.spaceM),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.checklist_rounded,
-                          color: AppColors.primary, size: 20),
-                      SizedBox(width: 8),
-                      Text('Document Checklist',
-                          style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                  const SizedBox(height: AppConstants.spaceM),
-                  _DocItem(
-                    label: 'Profile Photo',
-                    isProvided: worker?.profileImageUrl.isNotEmpty ?? false,
-                  ),
-                  _DocItem(
-                    label: 'CNIC Front (Shanakhti Card)',
-                    isProvided: worker?.cnicFrontUrl != null,
-                  ),
-                  _DocItem(
-                    label: 'CNIC Back',
-                    isProvided: worker?.cnicBackUrl != null,
-                  ),
-                  _DocItem(
-                    label: 'Police Clearance Certificate',
-                    isProvided: worker?.policeClearanceUrl != null,
-                  ),
-                ],
-              ),
-            ),
-
-            if (status == WorkerVerificationStatus.rejected &&
-                worker?.rejectionReason != null) ...[
-              const SizedBox(height: AppConstants.spaceM),
-              Container(
-                padding: const EdgeInsets.all(AppConstants.spaceM),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withAlpha(15),
-                  borderRadius:
-                      BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(color: AppColors.error.withAlpha(40)),
-                ),
+            const KhHeader(title: 'Verification'),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.info_outline_rounded,
-                            color: AppColors.error, size: 18),
-                        SizedBox(width: 8),
-                        Text('Rejection Reason',
-                            style: TextStyle(
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            const SizedBox(height: 16),
+                            Container(
+                              width: 104,
+                              height: 104,
+                              decoration: BoxDecoration(
+                                color: isRejected
+                                    ? AppColors.emergencyBg
+                                    : AppColors.primaryTint,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isApproved
+                                    ? Icons.verified_rounded
+                                    : isRejected
+                                        ? Icons.error_outline_rounded
+                                        : Icons.access_time_rounded,
+                                size: 48,
+                                color: isRejected
+                                    ? AppColors.emergency
+                                    : AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              isApproved
+                                  ? 'Verification approved!'
+                                  : isRejected
+                                      ? 'Verification needs update'
+                                      : 'Verification in progress',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 24,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.error)),
-                      ],
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 310),
+                              child: Text(
+                                isApproved
+                                    ? 'Your worker profile is live. Customers in your city can book you right away.'
+                                    : isRejected
+                                        ? (worker?.rejectionReason ??
+                                            'Please update your documents so our team can verify your profile.')
+                                        : 'Our admin team is checking your documents. This usually takes less than 24 hours. We will notify you here and by SMS.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  color: AppColors.textSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // 4-step verification progress card
+                            KhCard(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  _StatusStepRow(
+                                    state: _StepDotState.done,
+                                    title: 'Account created',
+                                    subtitle: phone,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  const _StatusStepRow(
+                                    state: _StepDotState.done,
+                                    title: 'Documents submitted',
+                                    subtitle: 'Today, 11:20 AM',
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _StatusStepRow(
+                                    state: isApproved
+                                        ? _StepDotState.done
+                                        : isRejected
+                                            ? _StepDotState.rejected
+                                            : _StepDotState.active,
+                                    title: 'Admin review',
+                                    subtitle: isApproved
+                                        ? 'Completed'
+                                        : isRejected
+                                            ? 'Resubmission required'
+                                            : 'In progress',
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _StatusStepRow(
+                                    state: isApproved
+                                        ? _StepDotState.done
+                                        : _StepDotState.upcoming,
+                                    title: 'Approved',
+                                    subtitle: 'You start receiving jobs',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(worker!.rejectionReason!,
-                        style: const TextStyle(
-                            color: AppColors.textSecondary, fontSize: 13)),
+                    const SizedBox(height: 12),
+                    KhActionButton.outlined(
+                      label: 'Update documents',
+                      onPressed: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.workerDocumentUpload,
+                          arguments: worker,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    KhActionButton.mint(
+                      label: 'Contact support',
+                      icon: Icons.support_agent_rounded,
+                      onPressed: () {
+                        Navigator.pushNamed(context, AppRoutes.aiChatbot);
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pushReplacementNamed(
+                          context,
+                          AppRoutes.workerDashboard,
+                        );
+                      },
+                      child: const Text(
+                        'Preview approved dashboard',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-
-            const SizedBox(height: AppConstants.spaceL),
-
-            if (status == WorkerVerificationStatus.pending)
-              const _InfoNotice(
-                icon: Icons.access_time_rounded,
-                color: AppColors.warning,
-                text:
-                    'Your application is under review. This typically takes 1–2 business days. You will be notified via in-app notification.',
-              ),
-
-            if (status == WorkerVerificationStatus.approved)
-              const _InfoNotice(
-                icon: Icons.verified_rounded,
-                color: AppColors.success,
-                text:
-                    'Congratulations! Your profile is now live. Customers can find and contact you. Keep your availability updated.',
-              ),
-
-            if (status == WorkerVerificationStatus.rejected) ...[
-              const _InfoNotice(
-                icon: Icons.refresh_rounded,
-                color: AppColors.error,
-                text:
-                    'Please correct the issues mentioned above and re-upload your documents. Contact support if you need help.',
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pushNamed(
-                        context, '/worker/upload_documents');
-                  },
-                  icon: const Icon(Icons.upload_rounded),
-                  label: const Text('Re-upload Documents'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: AppConstants.spaceXL),
+            ),
           ],
         ),
       ),
     );
   }
-
-  Color _statusColor(WorkerVerificationStatus s) {
-    switch (s) {
-      case WorkerVerificationStatus.approved:
-        return AppColors.success;
-      case WorkerVerificationStatus.rejected:
-        return AppColors.error;
-      case WorkerVerificationStatus.pending:
-        return AppColors.warning;
-    }
-  }
-
-  IconData _statusIcon(WorkerVerificationStatus s) {
-    switch (s) {
-      case WorkerVerificationStatus.approved:
-        return Icons.verified_rounded;
-      case WorkerVerificationStatus.rejected:
-        return Icons.cancel_rounded;
-      case WorkerVerificationStatus.pending:
-        return Icons.hourglass_top_rounded;
-    }
-  }
-
-  String _statusTitle(WorkerVerificationStatus s) {
-    switch (s) {
-      case WorkerVerificationStatus.approved:
-        return 'Verified & Approved!';
-      case WorkerVerificationStatus.rejected:
-        return 'Application Rejected';
-      case WorkerVerificationStatus.pending:
-        return 'Under Review';
-    }
-  }
-
-  String _statusMessage(
-      WorkerVerificationStatus s, String? rejectionReason) {
-    switch (s) {
-      case WorkerVerificationStatus.approved:
-        return 'Your profile is live. Customers can now find and book your services.';
-      case WorkerVerificationStatus.rejected:
-        return 'Your application was not approved. Please see the reason below and re-upload your documents.';
-      case WorkerVerificationStatus.pending:
-        return 'Your documents are being reviewed by our team. Please wait for approval notification.';
-    }
-  }
 }
 
-class _DocItem extends StatelessWidget {
-  final String label;
-  final bool isProvided;
+enum _StepDotState { done, active, rejected, upcoming }
 
-  const _DocItem({required this.label, required this.isProvided});
+class _StatusStepRow extends StatelessWidget {
+  final _StepDotState state;
+  final String title;
+  final String subtitle;
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Icon(
-            isProvided
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            color: isProvided ? AppColors.success : AppColors.error,
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 13,
-                  color: isProvided
-                      ? AppColors.textPrimary
-                      : AppColors.error)),
-          if (!isProvided)
-            const Text(' (Missing)',
-                style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoNotice extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  const _InfoNotice({
-    required this.icon,
-    required this.color,
-    required this.text,
+  const _StatusStepRow({
+    required this.state,
+    required this.title,
+    required this.subtitle,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spaceM),
-      decoration: BoxDecoration(
-        color: color.withAlpha(15),
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        border: Border.all(color: color.withAlpha(50)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text,
-                style: const TextStyle(
-                    fontSize: 13, color: AppColors.textSecondary)),
+    Widget circle;
+    switch (state) {
+      case _StepDotState.done:
+        circle = Container(
+          width: 24,
+          height: 24,
+          decoration: const BoxDecoration(
+            color: AppColors.primary,
+            shape: BoxShape.circle,
           ),
-        ],
-      ),
+          child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+        );
+        break;
+      case _StepDotState.active:
+        circle = Container(
+          width: 24,
+          height: 24,
+          decoration: const BoxDecoration(
+            color: AppColors.accent,
+            shape: BoxShape.circle,
+          ),
+        );
+        break;
+      case _StepDotState.rejected:
+        circle = Container(
+          width: 24,
+          height: 24,
+          decoration: const BoxDecoration(
+            color: AppColors.emergency,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+        );
+        break;
+      case _StepDotState.upcoming:
+        circle = Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.cardBorder, width: 2),
+          ),
+        );
+        break;
+    }
+
+    final isUpcoming = state == _StepDotState.upcoming;
+    return Row(
+      children: [
+        circle,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: isUpcoming ? FontWeight.w500 : FontWeight.w700,
+                  color: isUpcoming ? AppColors.textSecondary : AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

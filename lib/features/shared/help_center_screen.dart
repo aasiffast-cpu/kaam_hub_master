@@ -3,278 +3,270 @@ import 'package:flutter/material.dart';
 import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 
-/// Help center / FAQ screen for KaamHub users featuring Grok AI Chatbot assistance.
+/// Help center / FAQ screen for KaamHub users featuring KaamHub Support Assistant.
 class HelpCenterScreen extends StatelessWidget {
   const HelpCenterScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Help Center')),
-      body: ListView(
-        padding: AppConstants.paddingScreen,
-        children: [
-          // Contact bar
-          Container(
-            padding: const EdgeInsets.all(AppConstants.spaceM),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primary, AppColors.secondary],
-              ),
-              borderRadius: BorderRadius.circular(AppConstants.radiusM),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.support_agent_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                    SizedBox(width: 12),
-                    Text(
-                      'KaamHub Support',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 8),
-                Text(
-                  '📞 0300-KAAMHUB',
-                  style: TextStyle(color: Colors.white70),
-                ),
-                Text(
-                  '📧 Admin Support: asifhavelilakha@gmail.com',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  '⏰ Mon–Sat: 9 AM – 9 PM',
-                  style: TextStyle(color: Colors.white70),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppConstants.spaceM),
-
-          // Grok AI Assistant Button Banner
-          InkWell(
-            onTap: () {
-              Navigator.pushNamed(context, AppRoutes.aiChatbot);
-            },
-            borderRadius: BorderRadius.circular(AppConstants.radiusM),
-            child: Container(
-              padding: const EdgeInsets.all(AppConstants.spaceM),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(20),
-                borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                border: Border.all(color: AppColors.primary.withAlpha(60)),
-              ),
-              child: const Row(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const KhHeader(title: 'Help center'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                 children: [
-                  Icon(
-                    Icons.smart_toy_rounded,
-                    color: AppColors.primary,
-                    size: 32,
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(AppConstants.radius20),
+                    ),
+                    child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.support_agent_rounded,
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                            SizedBox(width: 10),
+                            Text(
+                              'KaamHub Support',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 10),
                         Text(
-                          'Ask KaamHub Bot 🤖',
+                          'Helpline: 0300-KAAMHUB',
                           style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
+                            color: AppColors.splashSubtleLight,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Instant AI guidance for plumbing, electrical & AC repair questions.',
+                          'Email: asifhavelilakha@gmail.com',
                           style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Mon–Sat · 9 AM – 9 PM',
+                          style: TextStyle(
+                            color: AppColors.splashSubtleLight,
+                            fontSize: 13,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 14,
-                    color: AppColors.primary,
+                  const SizedBox(height: 12),
+                  KhCard(
+                    color: AppColors.primaryTint,
+                    borderColor: AppColors.primaryTintBorder,
+                    onTap: () => Navigator.pushNamed(context, AppRoutes.aiChatbot),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(AppConstants.radius14),
+                          ),
+                          child: const Icon(
+                            Icons.smart_toy_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ask KaamHub Assistant',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Instant help for bookings, quotes, and troubleshooting.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.primaryDark,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Frequently asked questions',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._faqs.map(
+                    (faq) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: KhCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: const EdgeInsets.only(bottom: 12),
+                          shape: const Border(),
+                          title: Text(
+                            faq['q']!,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          children: [
+                            Text(
+                              faq['a']!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  KhCard(
+                    color: AppColors.verifiedBg,
+                    borderColor: AppColors.verifiedBg,
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.verified_user_rounded,
+                              color: AppColors.verifiedText,
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Verification & trust policy',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.verifiedText,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'All workers submit valid CNIC (front & back), selfie with CNIC, and Police Clearance. '
+                          'Our admin team reviews every document before approving a worker profile.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textBody,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  KhCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.description_outlined, color: AppColors.primary),
+                          title: const Text('Terms of Service', style: TextStyle(fontWeight: FontWeight.w600)),
+                          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Terms of Service — coming soon')),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.primary),
+                          title: const Text('Privacy Policy', style: TextStyle(fontWeight: FontWeight.w600)),
+                          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Privacy Policy — coming soon')),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.delete_forever_outlined, color: AppColors.emergency),
+                          title: const Text(
+                            'Request account deletion',
+                            style: TextStyle(color: AppColors.emergency, fontWeight: FontWeight.w600),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.emergency),
+                          onTap: () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => AlertDialog(
+                                title: const Text('Account Deletion'),
+                                content: const Text(
+                                  'To delete your account and associated data, please contact support@kaamhub.pk with your registered phone number. '
+                                  'Your request will be processed within 7 business days.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    child: const Text('OK'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: AppConstants.spaceL),
-
-          const Text(
-            'Frequently Asked Questions',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: AppConstants.spaceM),
-
-          ..._faqs.map(
-            (faq) => _FaqTile(
-              question: faq['q']!,
-              answer: faq['a']!,
-            ),
-          ),
-
-          const SizedBox(height: AppConstants.spaceL),
-          const Text(
-            'Safety & Trust',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: AppConstants.spaceS),
-          Container(
-            padding: const EdgeInsets.all(AppConstants.spaceM),
-            decoration: BoxDecoration(
-              color: AppColors.info.withAlpha(15),
-              borderRadius: BorderRadius.circular(AppConstants.radiusM),
-              border: Border.all(color: AppColors.info.withAlpha(40)),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.verified_user_rounded,
-                      color: AppColors.info,
-                      size: 20,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Verification Process',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.info,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'All service providers are required to submit:\n'
-                  '• Valid CNIC (front and back)\n'
-                  '• Police Clearance Certificate (Punjab Khidmat Markaz)\n\n'
-                  'Our admin team reviews these documents before approving any provider. '
-                  'Verification confirms identity only and does not guarantee service quality. '
-                  'Always use in-app communication and reporting tools.',
-                  style:
-                      TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppConstants.spaceL),
-
-          // Legal links placeholder
-          ListTile(
-            leading: const Icon(
-              Icons.description_rounded,
-              color: AppColors.primary,
-            ),
-            title: const Text('Terms of Service'),
-            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Terms of Service — coming soon'),
-                ),
-              );
-            },
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(
-              Icons.privacy_tip_rounded,
-              color: AppColors.primary,
-            ),
-            title: const Text('Privacy Policy'),
-            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Privacy Policy — coming soon')),
-              );
-            },
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(
-              Icons.delete_forever_rounded,
-              color: AppColors.error,
-            ),
-            title: const Text(
-              'Request Account Deletion',
-              style: TextStyle(color: AppColors.error),
-            ),
-            trailing: const Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 14,
-              color: AppColors.error,
-            ),
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (_) => AlertDialog(
-                  title: const Text('Account Deletion'),
-                  content: const Text(
-                    'To delete your account and all associated data, please contact support@kaamhub.pk with your registered phone number. '
-                    'Your request will be processed within 7 business days.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('OK'),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: AppConstants.spaceXL),
-        ],
-      ),
-    );
-  }
-}
-
-class _FaqTile extends StatelessWidget {
-  final String question;
-  final String answer;
-
-  const _FaqTile({required this.question, required this.answer});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 12, left: 4, right: 4),
-        title: Text(
-          question,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ],
         ),
-        children: [
-          Text(
-            answer,
-            style:
-                const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-          ),
-        ],
       ),
     );
   }
@@ -284,36 +276,31 @@ const List<Map<String, String>> _faqs = [
   {
     'q': 'How do I book a service?',
     'a':
-        'Browse service providers by category or search. Open a provider profile, tap "Request Service", fill in the details, and send your request. The provider will review and respond with a quote.',
+        'Browse workers by category or search. Open a worker profile, tap "Book service", fill in the details, and submit your booking.',
   },
   {
     'q': 'Is it safe to share my address?',
     'a':
-        'Your address is only shared with the specific service provider assigned to your request. It is never publicly visible or accessible to other users.',
+        'Your address is only shared with the specific service provider assigned to your booking. It is never publicly visible.',
   },
   {
-    'q': 'How are providers verified?',
+    'q': 'How are workers verified?',
     'a':
-        'Every provider must submit their CNIC (front and back) and a Punjab Police Clearance Certificate. Our admin team reviews these before approving the profile. Verification is date-based; it does not guarantee future behavior.',
+        'Every worker submits CNIC (front and back), selfie with CNIC, and Police Clearance. Our admin team reviews these before approving the profile.',
   },
   {
     'q': 'How do I pay for services?',
     'a':
-        'In the current MVP, payments are made directly to the provider in cash at the time of service. Online payment will be added in a future update.',
+        'Payments are made directly to the worker in cash once the job is completed.',
   },
   {
-    'q': 'Can I cancel a request?',
+    'q': 'Can I cancel a booking?',
     'a':
-        'Yes. You can cancel a request before the job is In Progress. Open the request, tap the menu icon, and select "Cancel Request". Provide a reason to help us improve the service.',
+        'Yes. Open the booking before work starts and choose "Cancel Request" with your reason.',
   },
   {
-    'q': 'What if I have a problem with the service?',
+    'q': 'What if there is an issue with the work?',
     'a':
-        'You can raise a dispute from the request detail page, or report the user. Our team will review within 24 hours and follow up via in-app notification.',
-  },
-  {
-    'q': 'How do I become a service provider?',
-    'a':
-        'Register and select "Service Provider" as your role. Fill in your profile details and upload your CNIC and Police Clearance Certificate. Your application will be reviewed by our team.',
+        'You can file a Guarantee Claim within 7 days of completion or report the issue directly from the booking details screen.',
   },
 ];

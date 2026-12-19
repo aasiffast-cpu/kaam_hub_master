@@ -1,23 +1,20 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_worker_service.dart';
 import '../../services/image_picker_service.dart';
+import '../../services/location_service.dart';
+import '../../services/mock_worker_service.dart';
 
-/// Compulsory Document Upload Screen for Service Workers.
-///
-/// Requires 4 compulsory items:
-/// 1. Public Profile Image
-/// 2. CNIC Front Side
-/// 3. CNIC Back Side
-/// 4. Punjab Police Clearance Certificate
+/// Screen 24: Join as a worker — Step 2 of 3 · Documents.
+/// Preserves mandatory 4-document submission to FirestoreWorkerService / MockWorkerService.
 class WorkerDocumentUploadScreen extends StatefulWidget {
   final AuthNotifier? authNotifier;
   final WorkerModel? existingWorker;
@@ -35,7 +32,17 @@ class WorkerDocumentUploadScreen extends StatefulWidget {
 
 class _WorkerDocumentUploadScreenState
     extends State<WorkerDocumentUploadScreen> {
-  final FirestoreWorkerService _workerService = FirestoreWorkerService();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _cnicController = TextEditingController();
+
+  String _selectedSkill = 'Electrician';
+  final List<String> _skills = const [
+    'Electrician',
+    'Plumber',
+    'AC repair',
+    'Carpenter',
+    'Painter',
+  ];
 
   String? _profileImageUrl;
   String? _cnicFrontUrl;
@@ -45,7 +52,6 @@ class _WorkerDocumentUploadScreenState
   bool _isSubmitting = false;
   String? _validationError;
 
-  // Realistic verified sample presets for instant frictionless testing on all platforms
   static const String _defaultProfileSample =
       'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?auto=format&fit=crop&q=80&w=400';
   static const String _defaultCnicFrontSample =
@@ -55,23 +61,50 @@ class _WorkerDocumentUploadScreenState
   static const String _defaultPoliceClearanceSample =
       'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&q=80&w=800';
 
+  bool get _hasFirebase => Firebase.apps.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
+    final user = widget.authNotifier?.currentUser;
+    _nameController.text =
+        widget.existingWorker?.displayName ?? user?.name ?? 'Muhammad Imran';
+    _cnicController.text = '35201-1234567-1';
+    if (widget.existingWorker != null &&
+        _skills.contains(widget.existingWorker!.serviceCategory)) {
+      _selectedSkill = widget.existingWorker!.serviceCategory;
+    }
     _loadExistingWorkerData();
   }
 
-  void _loadExistingWorkerData() async {
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _cnicController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadExistingWorkerData() async {
     final user = widget.authNotifier?.currentUser;
     WorkerModel? worker = widget.existingWorker;
 
     if (worker == null && user != null) {
-      worker = await _workerService.getWorkerByUserId(user.uid);
+      if (_hasFirebase) {
+        worker = await FirestoreWorkerService().getWorkerByUserId(user.uid);
+      } else {
+        worker = await MockWorkerService().getWorkerByUserId(user.uid);
+      }
     }
 
     if (worker != null && mounted) {
       setState(() {
-        if (worker!.profileImageUrl.isNotEmpty) {
+        if (worker!.displayName.isNotEmpty) {
+          _nameController.text = worker.displayName;
+        }
+        if (_skills.contains(worker.serviceCategory)) {
+          _selectedSkill = worker.serviceCategory;
+        }
+        if (worker.profileImageUrl.isNotEmpty) {
           _profileImageUrl = worker.profileImageUrl;
         }
         _cnicFrontUrl = worker.cnicFrontUrl;
@@ -83,14 +116,12 @@ class _WorkerDocumentUploadScreenState
 
   int get _uploadedCount {
     int count = 0;
-    if (_profileImageUrl != null && _profileImageUrl!.isNotEmpty) count++;
     if (_cnicFrontUrl != null && _cnicFrontUrl!.isNotEmpty) count++;
     if (_cnicBackUrl != null && _cnicBackUrl!.isNotEmpty) count++;
+    if (_profileImageUrl != null && _profileImageUrl!.isNotEmpty) count++;
     if (_policeClearanceUrl != null && _policeClearanceUrl!.isNotEmpty) count++;
     return count;
   }
-
-  bool get _allDocumentsUploaded => _uploadedCount == 4;
 
   void _pickDocument({
     required String title,
@@ -99,7 +130,7 @@ class _WorkerDocumentUploadScreenState
   }) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -112,14 +143,15 @@ class _WorkerDocumentUploadScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Upload $title',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                    Expanded(
+                      child: Text(
+                        'Upload $title',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -128,107 +160,75 @@ class _WorkerDocumentUploadScreenState
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 const Text(
-                  'Select an image upload method or attach a verified identity document:',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
+                  'Select an upload method or attach a verified document:',
+                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
-                const SizedBox(height: 16),
-
-                // Option 1: Sample verified document (Instant 1-tap testing)
+                const SizedBox(height: 14),
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withAlpha(20),
+                      color: AppColors.primaryTint,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
-                      Icons.verified_rounded,
-                      color: AppColors.primary,
-                    ),
+                    child: const Icon(Icons.verified_rounded, color: AppColors.primary),
                   ),
                   title: const Text(
-                    'Attach Verified High-Res Document',
+                    'Attach Verified Sample Document',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
-                  subtitle: const Text(
-                    'Use verified clear image for instant review demo',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                  subtitle: const Text('Instant demo attachment', style: TextStyle(fontSize: 12)),
                   onTap: () {
                     _setDocumentUrl(docKey, defaultPreset);
                     Navigator.pop(ctx);
                   },
                 ),
-
-                // Option 2: Live camera capture
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.secondary.withAlpha(20),
+                      color: AppColors.verifiedBg,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
-                      Icons.camera_alt_rounded,
-                      color: AppColors.secondary,
-                    ),
+                    child: const Icon(Icons.camera_alt_rounded, color: AppColors.verifiedText),
                   ),
                   title: const Text(
                     'Take Photo with Camera',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
-                  subtitle: const Text(
-                    'Capture document front and corners clearly',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                  subtitle: const Text('Capture document corners clearly', style: TextStyle(fontSize: 12)),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final dataUrl = await ImagePickerService.pickImage(
                       source: ImageSource.camera,
                     );
-                    if (dataUrl != null) {
-                      _setDocumentUrl(docKey, dataUrl);
-                    }
+                    if (dataUrl != null) _setDocumentUrl(docKey, dataUrl);
                   },
                 ),
-
-                // Option 3: Choose from gallery
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withAlpha(20),
+                      color: AppColors.amberBg,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
-                      Icons.photo_library_rounded,
-                      color: AppColors.accent,
-                    ),
+                    child: const Icon(Icons.photo_library_rounded, color: AppColors.amberText),
                   ),
                   title: const Text(
                     'Select from Device Gallery',
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
-                  subtitle: const Text(
-                    'JPG, PNG or PDF format (max 5MB)',
-                    style: TextStyle(fontSize: 12),
-                  ),
+                  subtitle: const Text('JPG or PNG format', style: TextStyle(fontSize: 12)),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final dataUrl = await ImagePickerService.pickImage(
                       source: ImageSource.gallery,
                     );
-                    if (dataUrl != null) {
-                      _setDocumentUrl(docKey, dataUrl);
-                    }
+                    if (dataUrl != null) _setDocumentUrl(docKey, dataUrl);
                   },
                 ),
-                const SizedBox(height: 12),
               ],
             ),
           ),
@@ -257,82 +257,25 @@ class _WorkerDocumentUploadScreenState
     });
   }
 
-  void _previewDocument(String title, String imageUrl) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConstants.radiusL),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppBar(
-              title: Text(title, style: const TextStyle(fontSize: 16)),
-              automaticallyImplyLeading: false,
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(ctx),
-                ),
-              ],
-            ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 380),
-              child: Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  height: 200,
-                  color: AppColors.cardBorder,
-                  alignment: Alignment.center,
-                  child: const Text('Image preview not available'),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppConstants.spaceM),
-              child: ElevatedButton.icon(
-                onPressed: () => Navigator.pop(ctx),
-                icon: const Icon(Icons.check),
-                label: const Text('Close Preview'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _handleSubmit() async {
-    // 1. Mandatory Validation: All 4 documents MUST be present
-    if (_profileImageUrl == null || _profileImageUrl!.isEmpty) {
-      setState(
-        () => _validationError =
-            'Profile Image is mandatory! Please upload your face photo.',
-      );
+    if (_nameController.text.trim().isEmpty) {
+      setState(() => _validationError = 'Please enter your full name.');
       return;
     }
     if (_cnicFrontUrl == null || _cnicFrontUrl!.isEmpty) {
-      setState(
-        () => _validationError =
-            'CNIC Front side is mandatory! Please upload your CNIC front.',
-      );
+      setState(() => _validationError = 'Please upload CNIC front side.');
       return;
     }
     if (_cnicBackUrl == null || _cnicBackUrl!.isEmpty) {
-      setState(
-        () => _validationError =
-            'CNIC Back side is mandatory! Please upload your CNIC back.',
-      );
+      setState(() => _validationError = 'Please upload CNIC back side.');
+      return;
+    }
+    if (_profileImageUrl == null || _profileImageUrl!.isEmpty) {
+      setState(() => _validationError = 'Please upload Selfie holding CNIC.');
       return;
     }
     if (_policeClearanceUrl == null || _policeClearanceUrl!.isEmpty) {
-      setState(
-        () => _validationError = 'Police Clearance Certificate is mandatory! Please upload your Khidmat Markaz certificate.',
-      );
+      setState(() => _validationError = 'Please upload Police / Skill certificate.');
       return;
     }
 
@@ -343,25 +286,28 @@ class _WorkerDocumentUploadScreenState
 
     try {
       final user = widget.authNotifier?.currentUser;
-      final workerId =
-          widget.existingWorker?.id ??
+      final workerId = widget.existingWorker?.id ??
           (user != null
               ? 'w_${user.uid}'
               : 'w_pending_${DateTime.now().millisecondsSinceEpoch}');
 
-      // If worker doesn't exist yet, register base profile
-      final existing = await _workerService.getWorkerById(workerId);
+      final workerService =
+          _hasFirebase ? FirestoreWorkerService() : MockWorkerService();
+
+      final existing = await workerService.getWorkerById(workerId);
+      WorkerModel submittedWorker;
+
       if (existing == null) {
-        final newWorker = WorkerModel(
+        submittedWorker = WorkerModel(
           id: workerId,
           userId: user?.uid ?? 'u_worker',
-          displayName: user?.name ?? 'Registered Worker',
-          phoneNumber: user?.phoneNumber ?? '+92 300 0000000',
+          displayName: _nameController.text.trim(),
+          phoneNumber: user?.phoneNumber ?? '+92 300 1234567',
           profileImageUrl: _profileImageUrl!,
-          serviceCategory: 'Electrician',
-          city: 'Sahiwal',
+          serviceCategory: _selectedSkill,
+          city: LocationService().selectedCity.name,
           experienceYears: 5,
-          startingRate: 800,
+          startingRate: 500,
           verificationStatus: WorkerVerificationStatus.pending,
           cnicFrontUrl: _cnicFrontUrl,
           cnicBackUrl: _cnicBackUrl,
@@ -369,61 +315,32 @@ class _WorkerDocumentUploadScreenState
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );
-        await _workerService.registerWorker(newWorker);
+        await workerService.registerWorker(submittedWorker);
       } else {
-        await _workerService.submitVerificationDocuments(
+        await workerService.submitVerificationDocuments(
           workerId: workerId,
           profileImageUrl: _profileImageUrl!,
           cnicFrontUrl: _cnicFrontUrl!,
           cnicBackUrl: _cnicBackUrl!,
           policeClearanceUrl: _policeClearanceUrl!,
         );
+        submittedWorker = existing.copyWith(
+          displayName: _nameController.text.trim(),
+          serviceCategory: _selectedSkill,
+          profileImageUrl: _profileImageUrl,
+          cnicFrontUrl: _cnicFrontUrl,
+          cnicBackUrl: _cnicBackUrl,
+          policeClearanceUrl: _policeClearanceUrl,
+          verificationStatus: WorkerVerificationStatus.pending,
+        );
       }
 
       if (!mounted) return;
-
       setState(() => _isSubmitting = false);
-
-      // Show Congratulatory Dialog
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.radiusL),
-          ),
-          title: const Row(
-            children: [
-              Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.success,
-                size: 28,
-              ),
-              SizedBox(width: 10),
-              Text('Documents Submitted!'),
-            ],
-          ),
-          content: const Text(
-            'All 4 compulsory documents (Profile Photo, CNIC Front, CNIC Back, Police Clearance Certificate) have been uploaded successfully.\n\nOur administrative safety team is reviewing your documents. You can check your status on your Worker Dashboard.',
-            style: TextStyle(fontSize: 14, height: 1.4),
-          ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pushReplacementNamed(
-                  context,
-                  AppRoutes.workerDashboard,
-                );
-              },
-              child: const Text('Go to Worker Dashboard'),
-            ),
-          ],
-        ),
+      Navigator.pushReplacementNamed(
+        context,
+        AppRoutes.workerApplicationStatus,
+        arguments: submittedWorker,
       );
     } catch (e) {
       if (!mounted) return;
@@ -436,403 +353,276 @@ class _WorkerDocumentUploadScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mandatory Document Upload')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: AppConstants.paddingScreen,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: AppConstants.spaceS),
+    final progress = 0.66 + (_uploadedCount * 0.085);
 
-              // Trust & Security Notice Banner
-              Container(
-                padding: const EdgeInsets.all(AppConstants.spaceM),
-                decoration: BoxDecoration(
-                  color: AppColors.secondary.withAlpha(20),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(color: AppColors.secondary.withAlpha(50)),
-                ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const KhHeader(
+              title: 'Join as a worker',
+              subtitle: 'Step 2 of 3 · Documents',
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      Icons.verified_user_rounded,
-                      color: AppColors.secondary,
-                      size: 26,
+                    // 8px Progress bar
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: progress.clamp(0.66, 1.0),
+                        minHeight: 8,
+                        backgroundColor: AppColors.primaryTint,
+                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                      ),
                     ),
-                    SizedBox(width: AppConstants.spaceM),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Punjab Safety & Trust Policy',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.secondary,
+                    const SizedBox(height: 16),
+
+                    KhInputBox(
+                      controller: _nameController,
+                      label: 'Full name',
+                      hintText: 'Muhammad Imran',
+                      icon: Icons.person_outline_rounded,
+                    ),
+                    const SizedBox(height: 14),
+
+                    KhInputBox(
+                      controller: _cnicController,
+                      label: 'CNIC number',
+                      hintText: '35201-1234567-1',
+                      icon: Icons.badge_outlined,
+                      keyboardType: TextInputType.number,
+                    ),
+                    const SizedBox(height: 16),
+
+                    const Text(
+                      'Your skills',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _skills.map((skill) {
+                        return KhFilterPill(
+                          label: skill,
+                          selected: _selectedSkill == skill,
+                          onTap: () => setState(() => _selectedSkill = skill),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 18),
+
+                    const Text(
+                      'Upload documents',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DocUploadBox(
+                            title: 'CNIC front',
+                            isUploaded:
+                                _cnicFrontUrl != null && _cnicFrontUrl!.isNotEmpty,
+                            onTap: () => _pickDocument(
+                              title: 'CNIC front',
+                              docKey: 'cnic_front',
+                              defaultPreset: _defaultCnicFrontSample,
                             ),
                           ),
-                          SizedBox(height: 4),
-                          Text(
-                            'To protect customers and workers, KaamHub requires 4 compulsory identity documents before publishing your profile: Profile Photo, CNIC Front, CNIC Back, and Police Clearance Certificate.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                              height: 1.35,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _DocUploadBox(
+                            title: 'CNIC back',
+                            isUploaded:
+                                _cnicBackUrl != null && _cnicBackUrl!.isNotEmpty,
+                            onTap: () => _pickDocument(
+                              title: 'CNIC back',
+                              docKey: 'cnic_back',
+                              defaultPreset: _defaultCnicBackSample,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DocUploadBox(
+                            title: 'Selfie holding CNIC',
+                            isUploaded: _profileImageUrl != null &&
+                                _profileImageUrl!.isNotEmpty,
+                            onTap: () => _pickDocument(
+                              title: 'Selfie holding CNIC',
+                              docKey: 'profile',
+                              defaultPreset: _defaultProfileSample,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _DocUploadBox(
+                            title: 'Police / Skill cert.',
+                            isUploaded: _policeClearanceUrl != null &&
+                                _policeClearanceUrl!.isNotEmpty,
+                            onTap: () => _pickDocument(
+                              title: 'Police Clearance / Skill certificate',
+                              docKey: 'police_clearance',
+                              defaultPreset: _defaultPoliceClearanceSample,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    if (_validationError != null) ...[
+                      const SizedBox(height: 12),
+                      KhCard(
+                        color: AppColors.emergencyBg,
+                        borderColor: AppColors.emergencyBorder,
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              color: AppColors.emergency,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _validationError!,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.emergencyDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 16),
+                    KhCard(
+                      color: AppColors.primaryTint,
+                      borderColor: AppColors.primaryTintBorder,
+                      padding: const EdgeInsets.all(12),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Only KaamHub admins can see your documents. They are used for verification only.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    KhActionButton.primary(
+                      label: 'Submit for verification',
+                      isLoading: _isSubmitting,
+                      onPressed: _isSubmitting ? null : _handleSubmit,
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppConstants.spaceL),
-
-              // Upload Progress Bar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Verification Progress',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    '$_uploadedCount of 4 Completed',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: _allDocumentsUploaded
-                          ? AppColors.success
-                          : AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: _uploadedCount / 4.0,
-                  minHeight: 8,
-                  backgroundColor: AppColors.cardBorder,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    _allDocumentsUploaded
-                        ? AppColors.success
-                        : AppColors.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceL),
-
-              // 1. Profile Photo (Compulsory)
-              _buildDocumentCard(
-                title: '1. Profile Photo (Chehray Ki Tasweer)',
-                subtitle: 'Compulsory clear front-facing face photo. This photo will be visible to customers on your public profile.',
-                badgeText: 'COMPULSORY',
-                badgeColor: AppColors.error,
-                icon: Icons.face_rounded,
-                currentUrl: _profileImageUrl,
-                onUpload: () => _pickDocument(
-                  title: 'Profile Photo',
-                  docKey: 'profile',
-                  defaultPreset: _defaultProfileSample,
-                ),
-                onPreview: () =>
-                    _previewDocument('Profile Photo', _profileImageUrl!),
-                isCircularPreview: true,
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // 2. CNIC Front Side (Compulsory)
-              _buildDocumentCard(
-                title: '2. CNIC Front Side (Shanakhti Card)',
-                subtitle: 'Clear photo of your computerized National Identity Card front showing 13-digit number & photo.',
-                badgeText: 'COMPULSORY',
-                badgeColor: AppColors.error,
-                icon: Icons.credit_card_rounded,
-                currentUrl: _cnicFrontUrl,
-                onUpload: () => _pickDocument(
-                  title: 'CNIC Front Side',
-                  docKey: 'cnic_front',
-                  defaultPreset: _defaultCnicFrontSample,
-                ),
-                onPreview: () =>
-                    _previewDocument('CNIC Front Side', _cnicFrontUrl!),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // 3. CNIC Back Side (Compulsory)
-              _buildDocumentCard(
-                title: '3. CNIC Back Side (Pichla Rukh)',
-                subtitle: 'Photo of CNIC back showing your registered permanent/present address and issuance stamp.',
-                badgeText: 'COMPULSORY',
-                badgeColor: AppColors.error,
-                icon: Icons.credit_card_outlined,
-                currentUrl: _cnicBackUrl,
-                onUpload: () => _pickDocument(
-                  title: 'CNIC Back Side',
-                  docKey: 'cnic_back',
-                  defaultPreset: _defaultCnicBackSample,
-                ),
-                onPreview: () =>
-                    _previewDocument('CNIC Back Side', _cnicBackUrl!),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // 4. Police Clearance Certificate (Compulsory)
-              _buildDocumentCard(
-                title: '4. Police Clearance Certificate',
-                subtitle: 'Character verification certificate issued by Punjab Police Khidmat Markaz or District Police.',
-                badgeText: 'COMPULSORY',
-                badgeColor: AppColors.error,
-                icon: Icons.local_police_rounded,
-                currentUrl: _policeClearanceUrl,
-                onUpload: () => _pickDocument(
-                  title: 'Police Clearance Certificate',
-                  docKey: 'police_clearance',
-                  defaultPreset: _defaultPoliceClearanceSample,
-                ),
-                onPreview: () => _previewDocument(
-                  'Police Clearance Certificate',
-                  _policeClearanceUrl!,
-                ),
-              ),
-
-              if (_validationError != null) ...[
-                const SizedBox(height: AppConstants.spaceM),
-                Container(
-                  padding: const EdgeInsets.all(AppConstants.spaceM),
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withAlpha(20),
-                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                    border: Border.all(color: AppColors.error.withAlpha(60)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        color: AppColors.error,
-                      ),
-                      const SizedBox(width: AppConstants.spaceM),
-                      Expanded(
-                        child: Text(
-                          _validationError!,
-                          style: const TextStyle(
-                            color: AppColors.error,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: AppConstants.spaceXL),
-
-              // Submit Button
-              PrimaryButton(
-                text: _allDocumentsUploaded
-                    ? 'Submit All 4 Documents for Verification'
-                    : 'Submit Documents ($_uploadedCount/4)',
-                isLoading: _isSubmitting,
-                icon: Icons.cloud_upload_rounded,
-                onPressed: _handleSubmit,
-              ),
-
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Skip / Later note (Allows worker to explore dashboard while pending)
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.pushReplacementNamed(
-                      context,
-                      AppRoutes.workerDashboard,
-                    );
-                  },
-                  child: const Text(
-                    'Save Draft & Return to Dashboard',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceL),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildDocumentCard({
-    required String title,
-    required String subtitle,
-    required String badgeText,
-    required Color badgeColor,
-    required IconData icon,
-    required String? currentUrl,
-    required VoidCallback onUpload,
-    required VoidCallback onPreview,
-    bool isCircularPreview = false,
-  }) {
-    final isUploaded = currentUrl != null && currentUrl.isNotEmpty;
+class _DocUploadBox extends StatelessWidget {
+  final String title;
+  final bool isUploaded;
+  final VoidCallback onTap;
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        side: BorderSide(
-          color: isUploaded
-              ? AppColors.success.withAlpha(80)
-              : AppColors.cardBorder,
-          width: isUploaded ? 1.5 : 1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spaceM),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: AppColors.primary, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isUploaded
-                        ? AppColors.badgeApprovedBg
-                        : badgeColor.withAlpha(20),
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusFull,
-                    ),
-                  ),
-                  child: Text(
-                    isUploaded ? 'UPLOADED ✓' : badgeText,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: isUploaded
-                          ? AppColors.badgeApprovedText
-                          : badgeColor,
-                    ),
-                  ),
-                ),
-              ],
+  const _DocUploadBox({
+    required this.title,
+    required this.isUploaded,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isUploaded ? AppColors.primaryTint : AppColors.surface,
+      borderRadius: BorderRadius.circular(AppConstants.radius14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppConstants.radius14),
+        child: Container(
+          height: 104,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppConstants.radius14),
+            border: Border.all(
+              color: isUploaded ? AppColors.primaryTintBorder : AppColors.primary,
+              width: isUploaded ? 1.5 : 1.8,
             ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-                height: 1.3,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                isUploaded ? Icons.check_rounded : Icons.upload_rounded,
+                size: 22,
+                color: AppColors.primary,
               ),
-            ),
-            const SizedBox(height: AppConstants.spaceM),
-
-            // Document state preview or upload action
-            if (isUploaded) ...[
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusS),
-                  border: Border.all(color: AppColors.cardBorder),
-                ),
-                child: Row(
-                  children: [
-                    if (isCircularPreview)
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundImage: NetworkImage(currentUrl),
-                      )
-                    else
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: Image.network(
-                          currentUrl,
-                          width: 48,
-                          height: 48,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    const SizedBox(width: AppConstants.spaceM),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Document Attached',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            'High resolution • Ready for review',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.success,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.visibility_outlined),
-                      tooltip: 'Preview Document',
-                      onPressed: onPreview,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined),
-                      tooltip: 'Change Document',
-                      onPressed: onUpload,
-                    ),
-                  ],
+              const SizedBox(height: 4),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: isUploaded ? AppColors.primaryDark : AppColors.textPrimary,
                 ),
               ),
-            ] else ...[
-              OutlinedButton.icon(
-                onPressed: onUpload,
-                icon: const Icon(Icons.file_upload_outlined, size: 18),
-                label: const Text('Attach / Upload Document'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(42),
-                  side: const BorderSide(color: AppColors.primary),
-                  foregroundColor: AppColors.primary,
+              const SizedBox(height: 2),
+              Text(
+                isUploaded ? 'Uploaded' : 'Tap to upload',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );

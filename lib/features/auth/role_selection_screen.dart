@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/constants/app_strings.dart';
-import '../../core/widgets/download_app_dialog.dart';
-import '../../core/widgets/primary_button.dart';
+import '../../core/localization/app_localizations.dart';
+import '../../core/widgets/kaamhub_ui.dart';
+import '../../models/user_role.dart';
 import '../../services/auth_notifier.dart';
 
-/// Screen allowing users to select and preview their experience by role.
+/// Screen 03: Choose role screen matching KaamHub app screens.html.
 class RoleSelectionScreen extends StatelessWidget {
   final AuthNotifier? authNotifier;
 
@@ -16,377 +16,319 @@ class RoleSelectionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final currentUser = authNotifier?.currentUser;
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Padding(
-          padding: AppConstants.paddingScreen,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'KaamHub',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => DownloadAppDialog.show(context),
-                    icon: const Icon(Icons.download_rounded,
-                        color: AppColors.primary, size: 18),
-                    label: const Text(
-                      'Download App',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spaceS),
-              // Circular App Branding
-              Center(
-                child: Container(
-                  height: 90,
-                  width: 90,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                    border: Border.all(color: AppColors.primary, width: 2.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withAlpha(30),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'assets/images/kaamhub_logo_circular.png',
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceXS),
-              const Text(
-                AppStrings.appTagline,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceL),
-
-              // Active user banner if logged in, or Sign In button
-              if (currentUser != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.spaceM,
-                    vertical: AppConstants.spaceS,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.badgeApprovedBg,
-                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                    border: Border.all(
-                      color: AppColors.badgeApprovedText.withAlpha(40),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.badgeApprovedText,
-                        size: 20,
-                      ),
-                      const SizedBox(width: AppConstants.spaceS),
-                      Expanded(
-                        child: Text(
-                          'Signed in as: ${currentUser.name} (${currentUser.role.displayName})',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.badgeApprovedText,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pushNamed(context, AppRoutes.profile);
-                        },
-                        child: const Text('Profile'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-              ] else ...[
-                Row(
+        child: Column(
+          children: [
+            KhHeader(
+              title: loc.howWillYouUse,
+              onBack: () {
+                if (Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                } else {
+                  Navigator.pushReplacementNamed(context, AppRoutes.language);
+                }
+              },
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: PrimaryButton(
-                        text: 'Log In',
-                        icon: Icons.login_rounded,
-                        onPressed: () {
-                          Navigator.pushNamed(context, AppRoutes.login);
+                    if (currentUser != null) ...[
+                      KhCard(
+                        color: AppColors.primaryTint,
+                        borderColor: AppColors.primaryTintBorder,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        onTap: () {
+                          final route = currentUser.isAdmin
+                              ? AppRoutes.adminDashboard
+                              : currentUser.isWorker
+                                  ? AppRoutes.serviceProviderDashboard
+                                  : AppRoutes.customerDashboard;
+                          Navigator.pushReplacementNamed(context, route);
                         },
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.spaceM),
-                    Expanded(
-                      child: SizedBox(
-                        height: 50,
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.pushNamed(context, AppRoutes.signUp);
-                          },
-                          icon: const Icon(Icons.person_add_rounded, size: 20),
-                          label: const Text(
-                            'Sign Up',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            side: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.6,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppConstants.radiusM,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-              ],
-
-              const Text(
-                'Explore / Switch Portal:',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceS),
-
-              // Quick Corridor Map Access
-              InkWell(
-                onTap: () {
-                  Navigator.pushNamed(context, AppRoutes.mapLocation);
-                },
-                borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                child: Container(
-                  padding: const EdgeInsets.all(AppConstants.spaceM),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [AppColors.primary, AppColors.secondary],
-                    ),
-                    borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withAlpha(40),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(50),
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusS,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.map_rounded,
-                          color: Colors.white,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: AppConstants.spaceM),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Text(
-                              'Open Corridor Street Map',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                            const Icon(Icons.check_circle_rounded,
+                                color: AppColors.primaryDark, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Signed in as ${currentUser.name} (${currentUser.role.displayName})',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryDark,
+                                ),
                               ),
                             ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Sahiwal ➔ Okara ➔ Pattoki ➔ Lahore (All Streets)',
+                            const Text(
+                              'Continue',
                               style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.white70,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        color: Colors.white,
-                        size: 16,
-                      ),
+                      const SizedBox(height: 12),
                     ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Role Cards
-              Expanded(
-                child: ListView(
-                  children: [
-                    _RoleCard(
-                      title: 'Customer Dashboard',
-                      subtitle: 'Browse verified workers along Sahiwal-Lahore corridor, book services & track orders.',
-                      icon: Icons.dashboard_customize_rounded,
-                      color: AppColors.primary,
+                    Text(
+                      loc.isUrdu
+                          ? 'شروع کرنے کے لیے ایک منتخب کریں۔ آپ بعد میں نئے نمبر سے دوسرا کردار بھی شامل کر سکتے ہیں۔'
+                          : 'Pick one to get started. You can add the other role later with a new number.',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _RoleSelectionCard(
+                      title: loc.needAService,
+                      subtitle: loc.roleCustomer,
+                      icon: Icons.person_outline_rounded,
+                      iconBg: AppColors.primaryTint,
+                      iconColor: AppColors.primary,
+                      bullets: loc.isUrdu
+                          ? const [
+                              'تصدیق شدہ الیکٹریشن، پلمبر اور دیگر ماہرین بک کریں',
+                              'تصاویر اور ویڈیوز کے ساتھ لائیو چیٹ',
+                              'ہر کام پر 7 دن کی سروس گارنٹی',
+                            ]
+                          : const [
+                              'Book verified electricians, plumbers and more',
+                              'Live chat with photos and videos',
+                              '7-day guarantee on every job',
+                            ],
                       onTap: () {
                         Navigator.pushNamed(
                           context,
-                          AppRoutes.customerDashboard,
+                          AppRoutes.phoneSignIn,
+                          arguments: {'role': UserRole.customer},
                         );
                       },
                     ),
-                    const SizedBox(height: AppConstants.spaceM),
-                    _RoleCard(
-                      title: 'Service Provider Dashboard',
-                      subtitle: 'Accept jobs, check earnings, upload compulsory CNIC & police clearance, preview public profile.',
-                      icon: Icons.engineering_rounded,
-                      color: AppColors.secondary,
+                    const SizedBox(height: 14),
+                    _RoleSelectionCard(
+                      title: loc.offerAService,
+                      subtitle: loc.roleWorker,
+                      icon: Icons.handyman_rounded,
+                      iconBg: AppColors.primary,
+                      iconColor: Colors.white,
+                      bullets: loc.isUrdu
+                          ? const [
+                              'اپنے قریب کام کی درخواستیں حاصل کریں',
+                              'ایڈمن سے تصدیق شدہ پروفائل اعتماد بڑھاتا ہے',
+                              'اپنے ریٹس خود طے کریں، نقد ادائیگی پائیں',
+                            ]
+                          : const [
+                              'Get job requests near you',
+                              'Admin-verified profile builds trust',
+                              'Set your own rates, get paid in cash',
+                            ],
                       onTap: () {
                         Navigator.pushNamed(
                           context,
-                          AppRoutes.serviceProviderDashboard,
+                          AppRoutes.phoneSignIn,
+                          arguments: {'role': UserRole.worker},
                         );
                       },
                     ),
-                    const SizedBox(height: AppConstants.spaceM),
-                    _RoleCard(
-                      title: 'Administrator Console (Guarded)',
-                      subtitle: AppStrings.adminRoleDescription,
-                      icon: Icons.admin_panel_settings_rounded,
-                      color: AppColors.accent,
-                      onTap: () {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.adminDashboard,
-                        );
-                      },
+                    const SizedBox(height: 14),
+                    KhCard(
+                      color: AppColors.primaryTint,
+                      borderColor: AppColors.primaryTintBorder,
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.verified_user_outlined,
+                            size: 24,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              loc.isUrdu
+                                  ? 'کام ہب پر ہر ورکر کی ایڈمن ٹیم جانچ کرتی ہے: شناختی کارڈ، سیلفی اور ہنر کا ثبوت۔'
+                                  : 'Every worker on KaamHub is checked by our admin team: CNIC, selfie and skill proof.',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textPrimary,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () =>
+                              Navigator.pushNamed(context, AppRoutes.login),
+                          child: const Text(
+                            'Email Sign In',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const Text('·',
+                            style: TextStyle(color: AppColors.textSecondary)),
+                        TextButton(
+                          onPressed: () => Navigator.pushNamed(
+                              context, AppRoutes.adminSignIn),
+                          child: const Text(
+                            'Admin Console',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-
-              const Text(
-                'Stage 2 Authentication & Role Routing • KaamHub MVP',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: AppConstants.spaceXS),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _RoleCard extends StatelessWidget {
+class _RoleSelectionCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
-  final Color color;
+  final Color iconBg;
+  final Color iconColor;
+  final List<String> bullets;
   final VoidCallback onTap;
 
-  const _RoleCard({
+  const _RoleSelectionCard({
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.color,
+    required this.iconBg,
+    required this.iconColor,
+    required this.bullets,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppConstants.radius20),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spaceM),
-          child: Row(
+        borderRadius: BorderRadius.circular(AppConstants.radius20),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppConstants.radius20),
+            border: Border.all(color: AppColors.cardBorder, width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: color.withAlpha(25),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusS),
-                ),
-                child: Icon(icon, color: color, size: 28),
+              Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(icon, size: 26, color: iconColor),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 22,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
               ),
-              const SizedBox(width: AppConstants.spaceM),
-              Expanded(
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 66),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
+                  children: bullets
+                      .map(
+                        (text) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  text,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(),
                 ),
-              ),
-              const SizedBox(width: AppConstants.spaceS),
-              const Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 16,
-                color: AppColors.textMuted,
               ),
             ],
           ),

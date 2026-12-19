@@ -1,18 +1,25 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
-import '../../models/user_role.dart';
+import '../../core/widgets/kaamhub_ui.dart';
+import '../../models/service_request_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_request_service.dart';
 import '../../services/firestore_worker_service.dart';
+import '../../services/location_service.dart';
+import '../../services/mock_request_service.dart';
+import '../../services/mock_worker_service.dart';
+import '../auth/profile_screen.dart';
+import '../customer/chat_list_screen.dart';
+import 'worker_active_job_screen.dart';
+import 'worker_job_request_screen.dart';
 
-/// Service Provider (Worker) Dashboard widget with 4 dedicated tabs:
-/// 1. Jobs & Live Requests
-/// 2. Earnings & Performance
-/// 3. Verification Documents (Profile Photo, CNIC Front/Back, Police Clearance)
-/// 4. My Public Profile & Settings
+/// Service Provider (Worker) Dashboard with 5-tab navigation matching Screens 26–29:
+/// Home (26), Jobs (27/28), Earnings (29), Chat (19), Profile (23).
 class ServiceProviderDashboardScreen extends StatefulWidget {
   final AuthNotifier? authNotifier;
   final int initialTabIndex;
@@ -31,1130 +38,470 @@ class ServiceProviderDashboardScreen extends StatefulWidget {
 class _ServiceProviderDashboardScreenState
     extends State<ServiceProviderDashboardScreen> {
   late int _currentTabIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentTabIndex = widget.initialTabIndex;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentTabIndex,
-        children: [
-          _ProviderJobsTab(authNotifier: widget.authNotifier),
-          const _ProviderEarningsTab(),
-          _ProviderDocumentsTab(authNotifier: widget.authNotifier),
-          _ProviderProfileSettingsTab(authNotifier: widget.authNotifier),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentTabIndex,
-        onDestinationSelected: (idx) {
-          setState(() {
-            _currentTabIndex = idx;
-          });
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.work_outline_rounded),
-            selectedIcon: Icon(Icons.work_rounded, color: AppColors.secondary),
-            label: 'Jobs',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.payments_outlined),
-            selectedIcon: Icon(
-              Icons.payments_rounded,
-              color: AppColors.secondary,
-            ),
-            label: 'Earnings',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.verified_user_outlined),
-            selectedIcon: Icon(
-              Icons.verified_user_rounded,
-              color: AppColors.secondary,
-            ),
-            label: 'Verification',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(
-              Icons.person_rounded,
-              color: AppColors.secondary,
-            ),
-            label: 'My Profile',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// -------------------------------------------------------------
-// TAB 1: Jobs & Live Requests
-// -------------------------------------------------------------
-class _ProviderJobsTab extends StatefulWidget {
-  final AuthNotifier? authNotifier;
-
-  const _ProviderJobsTab({this.authNotifier});
-
-  @override
-  State<_ProviderJobsTab> createState() => _ProviderJobsTabState();
-}
-
-class _ProviderJobsTabState extends State<_ProviderJobsTab> {
-  final FirestoreWorkerService _workerService = FirestoreWorkerService();
   WorkerModel? _worker;
-
-  bool _isAvailable = true;
-  int _activeJobs = 2;
-  int _completedJobs = 18;
-  String _jobStatus =
-      'pending'; // 'pending', 'accepted', 'completed', 'declined'
+  bool _isOnline = true;
+  bool _emergencyJobs = false;
+  bool _hasActiveAcceptedJob = false;
 
   @override
   void initState() {
     super.initState();
+    _currentTabIndex = widget.initialTabIndex.clamp(0, 4);
     _loadWorker();
   }
 
-  void _loadWorker() async {
+  Future<void> _loadWorker() async {
     final user = widget.authNotifier?.currentUser;
-    WorkerModel? worker;
-    if (user != null) {
-      worker = await _workerService.getWorkerByUserId(user.uid);
-      worker ??= await _workerService.getWorkerById('w_${user.uid}');
-    }
-
+    if (user == null) return;
+    final service = Firebase.apps.isNotEmpty
+        ? FirestoreWorkerService()
+        : MockWorkerService();
+    var w = await service.getWorkerByUserId(user.uid);
+    w ??= await service.getWorkerById('w_${user.uid}');
     if (mounted) {
-      setState(() {
-        _worker = worker;
-      });
+      setState(() => _worker = w);
     }
-  }
-
-  void _acceptJob() {
-    setState(() {
-      _jobStatus = 'accepted';
-      _activeJobs++;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppColors.success,
-        content: Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.white),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Job Accepted! Customer notified you are on your way.',
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _declineJob() {
-    setState(() => _jobStatus = 'declined');
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Job declined. Passed to other corridor workers.'),
-      ),
-    );
-  }
-
-  void _completeJob() {
-    setState(() {
-      _jobStatus = 'completed';
-      _activeJobs--;
-      _completedJobs++;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppColors.success,
-        content: Text('Job marked completed! Earnings updated.'),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = widget.authNotifier?.currentUser;
-    final worker = _worker;
-    final isPending =
-        worker?.verificationStatus == WorkerVerificationStatus.pending;
-    final isApproved =
-        worker?.verificationStatus == WorkerVerificationStatus.approved;
-
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(
+          index: _currentTabIndex,
           children: [
-            Text(
-              user != null
-                  ? '${user.name} (Service Provider)'
-                  : 'Service Provider Dashboard',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            _WorkerHomeTab(
+              authNotifier: widget.authNotifier,
+              worker: _worker,
+              isOnline: _isOnline,
+              emergencyJobs: _emergencyJobs,
+              onOnlineChanged: (v) => setState(() => _isOnline = v),
+              onEmergencyChanged: (v) => setState(() => _emergencyJobs = v),
+              onOpenNewJob: () => setState(() {
+                _hasActiveAcceptedJob = false;
+                _currentTabIndex = 1;
+              }),
+              onOpenScheduledJob: () => setState(() {
+                _hasActiveAcceptedJob = true;
+                _currentTabIndex = 1;
+              }),
             ),
-            Text(
-              '${worker?.serviceCategory ?? 'Electrician'} • ${worker?.city ?? 'Lahore'}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
+            _WorkerJobsTab(
+              authNotifier: widget.authNotifier,
+              worker: _worker,
+              showActiveJob: _hasActiveAcceptedJob,
+              onAccepted: () => setState(() => _hasActiveAcceptedJob = true),
+              onDeclined: () => setState(() => _currentTabIndex = 0),
+              onCompleted: () => setState(() {
+                _hasActiveAcceptedJob = false;
+                _currentTabIndex = 2;
+              }),
+            ),
+            const _WorkerEarningsTab(),
+            ChatListScreen(authNotifier: widget.authNotifier, embedded: true),
+            ProfileScreen(
+              authNotifier: widget.authNotifier ?? AuthNotifier(),
+              embedded: true,
             ),
           ],
         ),
-        actions: [
-          Row(
-            children: [
-              Text(
-                _isAvailable ? 'Online' : 'Offline',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _isAvailable ? AppColors.success : AppColors.textMuted,
-                ),
-              ),
-              Switch(
-                value: _isAvailable,
-                onChanged: (v) => setState(() => _isAvailable = v),
-                activeThumbColor: AppColors.success,
-              ),
-            ],
-          ),
-        ],
       ),
-      body: SingleChildScrollView(
-        padding: AppConstants.paddingScreen,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Worker Gradient Hero Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppConstants.spaceL),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.secondary,
-                    AppColors.secondary.withAlpha(210),
-                    AppColors.primary,
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(AppConstants.radiusL),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.secondary.withAlpha(60),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _isAvailable
-                            ? '🟢 ONLINE & RECEIVING JOBS'
-                            : '🔴 OFFLINE (PAUSED)',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(40),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${worker?.city ?? 'Sahiwal'} Corridor',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Welcome Back, ${worker?.displayName ?? "Worker"} 👋',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Receive nearby job requests, submit price quotes, and manage your earnings.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppConstants.spaceM),
-
-            // Compulsory Verification Status Banner
-            if (isPending) ...[
-              Container(
-                padding: const EdgeInsets.all(AppConstants.spaceM),
-                decoration: BoxDecoration(
-                  color: AppColors.badgePendingBg,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(
-                    color: AppColors.badgePendingText.withAlpha(60),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.pending_actions_rounded,
-                          color: AppColors.badgePendingText,
-                        ),
-                        const SizedBox(width: AppConstants.spaceM),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Verification: Pending Admin Review',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                  color: AppColors.badgePendingText,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Profile Photo, CNIC Front/Back & Police Clearance submitted.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.badgePendingText,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () {
-                          Navigator.pushNamed(
-                            context,
-                            AppRoutes.workerDocumentUpload,
-                            arguments: worker,
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.document_scanner_rounded,
-                          size: 16,
-                        ),
-                        label: const Text('View Uploaded Documents'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ] else if (isApproved) ...[
-              Container(
-                padding: const EdgeInsets.all(AppConstants.spaceM),
-                decoration: BoxDecoration(
-                  color: AppColors.badgeApprovedBg,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(color: AppColors.success.withAlpha(50)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.verified_user_rounded,
-                      color: AppColors.badgeApprovedText,
-                      size: 28,
-                    ),
-                    SizedBox(width: AppConstants.spaceM),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '✓ Verified & Police Cleared Provider',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                              color: AppColors.badgeApprovedText,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Your profile is live across Sahiwal-Lahore corridor!',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.badgeApprovedText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ] else ...[
-              Container(
-                padding: const EdgeInsets.all(AppConstants.spaceM),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withAlpha(20),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(color: AppColors.error.withAlpha(60)),
-                ),
-                child: Column(
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          color: AppColors.error,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Compulsory Documents Missing',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Upload your Profile Photo, CNIC Front/Back & Police Clearance to start receiving jobs.',
-                      style: TextStyle(fontSize: 12, color: AppColors.error),
-                    ),
-                    const SizedBox(height: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.error,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.workerDocumentUpload,
-                          arguments: worker,
-                        );
-                      },
-                      child: const Text('Upload 4 Compulsory Documents'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: AppConstants.spaceL),
-
-            // Performance Metrics
-            Row(
-              children: [
-                Expanded(
-                  child: _ProviderStatCard(
-                    title: 'Active Jobs',
-                    value: '$_activeJobs',
-                    icon: Icons.work_outline,
-                    color: AppColors.secondary,
-                  ),
-                ),
-                const SizedBox(width: AppConstants.spaceM),
-                Expanded(
-                  child: _ProviderStatCard(
-                    title: 'Completed',
-                    value: '$_completedJobs',
-                    icon: Icons.task_alt,
-                    color: AppColors.success,
-                  ),
-                ),
-                const SizedBox(width: AppConstants.spaceM),
-                Expanded(
-                  child: _ProviderStatCard(
-                    title: 'Rating',
-                    value: '${worker?.averageRating ?? 4.9} ★',
-                    icon: Icons.star_border,
-                    color: AppColors.accent,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppConstants.spaceL),
-
-            // Incoming Requests Header
-            const Text(
-              'Incoming Job Requests',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: AppConstants.spaceS),
-
-            // Interactive Request Card
-            if (_jobStatus == 'pending') ...[
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  side: const BorderSide(color: AppColors.cardBorder),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spaceM),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Water Motor & Pipe Leakage',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            'Rs. 1,000 est.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.secondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Customer: Tariq Javed • Civil Lines, Sahiwal (1.8 km)',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            icon: const Icon(Icons.map_rounded, size: 16),
-                            label: const Text('Map'),
-                            onPressed: () {
-                              Navigator.pushNamed(
-                                context,
-                                AppRoutes.mapLocation,
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppConstants.spaceS),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: _declineJob,
-                              child: const Text('Decline'),
-                            ),
-                          ),
-                          const SizedBox(width: AppConstants.spaceM),
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.secondary,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: _acceptJob,
-                              child: const Text('Accept Job'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ] else if (_jobStatus == 'accepted') ...[
-              Card(
-                elevation: 0,
-                color: AppColors.badgeApprovedBg,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  side: BorderSide(color: AppColors.success.withAlpha(50)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spaceM),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Water Motor & Pipe Leakage',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.badgeApprovedText,
-                            ),
-                          ),
-                          Text(
-                            'ACCEPTED',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.badgeApprovedText,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Location: House 12, Civil Lines, Sahiwal',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.badgeApprovedText,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.success,
-                          foregroundColor: Colors.white,
-                        ),
-                        onPressed: _completeJob,
-                        icon: const Icon(Icons.check_circle_rounded),
-                        label: const Text('Mark Completed'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ] else if (_jobStatus == 'completed') ...[
-              Card(
-                elevation: 0,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spaceM),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.verified,
-                        color: AppColors.success,
-                        size: 28,
-                      ),
-                      const SizedBox(width: AppConstants.spaceM),
-                      const Expanded(
-                        child: Text(
-                          'Job successfully completed & earnings credited.',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => setState(() => _jobStatus = 'pending'),
-                        child: const Text('Reset Demo'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ] else ...[
-              Card(
-                elevation: 0,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spaceM),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.cancel_outlined,
-                        color: AppColors.textMuted,
-                      ),
-                      const SizedBox(width: AppConstants.spaceM),
-                      const Expanded(child: Text('Job request was declined.')),
-                      TextButton(
-                        onPressed: () => setState(() => _jobStatus = 'pending'),
-                        child: const Text('Reset Demo'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: AppConstants.spaceXL),
-          ],
-        ),
+      bottomNavigationBar: KhBottomNav(
+        currentIndex: _currentTabIndex,
+        onTap: (idx) => setState(() => _currentTabIndex = idx),
+        items: const [
+          KhBottomNavItem(icon: Icons.home_outlined, label: 'Home'),
+          KhBottomNavItem(icon: Icons.format_list_bulleted_rounded, label: 'Jobs'),
+          KhBottomNavItem(icon: Icons.account_balance_wallet_outlined, label: 'Earnings'),
+          KhBottomNavItem(icon: Icons.chat_bubble_outline_rounded, label: 'Chat'),
+          KhBottomNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+        ],
       ),
     );
   }
 }
 
-// -------------------------------------------------------------
-// TAB 2: Earnings & Performance
-// -------------------------------------------------------------
-class _ProviderEarningsTab extends StatelessWidget {
-  const _ProviderEarningsTab();
+// ---------------------------------------------------------------------------
+// Screen 26: Worker Home Tab
+// ---------------------------------------------------------------------------
+class _WorkerHomeTab extends StatelessWidget {
+  final AuthNotifier? authNotifier;
+  final WorkerModel? worker;
+  final bool isOnline;
+  final bool emergencyJobs;
+  final ValueChanged<bool> onOnlineChanged;
+  final ValueChanged<bool> onEmergencyChanged;
+  final VoidCallback onOpenNewJob;
+  final VoidCallback onOpenScheduledJob;
+
+  const _WorkerHomeTab({
+    required this.authNotifier,
+    required this.worker,
+    required this.isOnline,
+    required this.emergencyJobs,
+    required this.onOnlineChanged,
+    required this.onEmergencyChanged,
+    required this.onOpenNewJob,
+    required this.onOpenScheduledJob,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Earnings & Payouts')),
-      body: ListView(
-        padding: AppConstants.paddingScreen,
+    final userName = worker?.displayName ?? authNotifier?.currentUser?.name ?? 'Imran';
+    final firstName = userName.split(' ').first;
+    final city = worker?.city ?? LocationService().selectedCity.name;
+    final isVerified = worker == null || worker!.verificationStatus == WorkerVerificationStatus.approved;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(AppConstants.spaceL),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.secondary, AppColors.primary],
+          // Top greeting row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Assalam o Alaikum',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      firstName,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    if (isVerified)
+                      const KhVerifiedBadge()
+                    else
+                      GestureDetector(
+                        onTap: () => Navigator.pushNamed(
+                          context,
+                          AppRoutes.workerApplicationStatus,
+                          arguments: worker,
+                        ),
+                        child: KhStatusPill.pending('Verification pending'),
+                      ),
+                  ],
+                ),
               ),
-              borderRadius: BorderRadius.circular(AppConstants.radiusM),
+              KhIconBoxButton(
+                icon: Icons.notifications_none_rounded,
+                showDot: true,
+                onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Online / Offline status card
+          KhCard(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: isOnline ? AppColors.primaryTint : AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: isOnline ? AppColors.onlineGreen : AppColors.textMuted,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isOnline ? 'You are online' : 'You are offline',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        isOnline
+                            ? 'Customers in $city can book you'
+                            : 'Toggle on to receive job requests',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                KhSwitch(value: isOnline, onChanged: onOnlineChanged),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Earned today hero card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(AppConstants.radius20),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Total Net Earnings',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  'Earned today',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.splashSubtleLight,
+                  ),
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Rs. 24,500',
+                  'Rs 3,200',
                   style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
+                    height: 1.1,
                   ),
                 ),
-                SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'This Week: Rs. 6,800',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                    Text(
-                      'Next Payout: Friday',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppConstants.spaceL),
-
-          const Text(
-            'Recent Completed Jobs',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: AppConstants.spaceS),
-          _buildEarningTile(
-            'Wiring & Switchboard Installation',
-            'Rs. 1,500',
-            'Today, 2:30 PM',
-          ),
-          _buildEarningTile('UPS Battery Setup', 'Rs. 1,200', 'Yesterday'),
-          _buildEarningTile(
-            'Main Breaker Replacement',
-            'Rs. 800',
-            '11 Oct 2026',
-          ),
-          _buildEarningTile('Ceiling Fan Repair', 'Rs. 600', '09 Oct 2026'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEarningTile(String title, String amount, String date) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        side: const BorderSide(color: AppColors.cardBorder),
-      ),
-      child: ListTile(
-        leading: const Icon(
-          Icons.arrow_downward_rounded,
-          color: AppColors.success,
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-        ),
-        subtitle: Text(date, style: const TextStyle(fontSize: 11)),
-        trailing: Text(
-          amount,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 14,
-            color: AppColors.secondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// -------------------------------------------------------------
-// TAB 3: Identity & Police Documents (Compulsory 4/4)
-// -------------------------------------------------------------
-class _ProviderDocumentsTab extends StatelessWidget {
-  final AuthNotifier? authNotifier;
-
-  const _ProviderDocumentsTab({this.authNotifier});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Compulsory Verification Documents')),
-      body: ListView(
-        padding: AppConstants.paddingScreen,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppConstants.spaceM),
-            decoration: BoxDecoration(
-              color: AppColors.secondary.withAlpha(20),
-              borderRadius: BorderRadius.circular(AppConstants.radiusM),
-              border: Border.all(color: AppColors.secondary.withAlpha(60)),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.shield_rounded, color: AppColors.secondary),
-                SizedBox(width: AppConstants.spaceM),
-                Expanded(
-                  child: Text(
-                    'As per Punjab Police Safety Policy, all 4 documents must remain active and valid.',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                SizedBox(height: 4),
+                Text(
+                  'This week Rs 14,500',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.splashSubtleLight,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppConstants.spaceL),
+          const SizedBox(height: 12),
 
-          _buildDocStatusCard(
-            title: '1. Profile Photo (Face Image)',
-            subtitle: 'Visible to customers on your public profile',
-            status: 'Uploaded & Verified ✓',
-            isComplete: true,
-            icon: Icons.face_rounded,
-          ),
-          const SizedBox(height: AppConstants.spaceM),
-
-          _buildDocStatusCard(
-            title: '2. CNIC Front Side (Shanakhti Card)',
-            subtitle: '13-digit national identity card number & photo',
-            status: 'Uploaded & Verified ✓',
-            isComplete: true,
-            icon: Icons.credit_card_rounded,
-          ),
-          const SizedBox(height: AppConstants.spaceM),
-
-          _buildDocStatusCard(
-            title: '3. CNIC Back Side (Pichla Rukh)',
-            subtitle: 'Corridor address & issuance stamp',
-            status: 'Uploaded & Verified ✓',
-            isComplete: true,
-            icon: Icons.credit_card_outlined,
-          ),
-          const SizedBox(height: AppConstants.spaceM),
-
-          _buildDocStatusCard(
-            title: '4. Police Clearance Certificate',
-            subtitle: 'Punjab Police Khidmat Markaz Character Verification',
-            status: 'Uploaded & Verified ✓',
-            isComplete: true,
-            icon: Icons.local_police_rounded,
-          ),
-          const SizedBox(height: AppConstants.spaceL),
-
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.secondary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            onPressed: () {
-              Navigator.pushNamed(context, AppRoutes.workerDocumentUpload);
-            },
-            icon: const Icon(Icons.cloud_upload_rounded),
-            label: const Text('Update / Re-upload Documents'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDocStatusCard({
-    required String title,
-    required String subtitle,
-    required String status,
-    required bool isComplete,
-    required IconData icon,
-  }) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        side: const BorderSide(color: AppColors.cardBorder),
-      ),
-      child: ListTile(
-        leading: Icon(icon, color: AppColors.secondary, size: 28),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-        ),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: AppColors.badgeApprovedBg,
-            borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-          ),
-          child: Text(
-            status,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: AppColors.badgeApprovedText,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// -------------------------------------------------------------
-// TAB 4: My Public Profile & Settings
-// -------------------------------------------------------------
-class _ProviderProfileSettingsTab extends StatelessWidget {
-  final AuthNotifier? authNotifier;
-
-  const _ProviderProfileSettingsTab({this.authNotifier});
-
-  @override
-  Widget build(BuildContext context) {
-    final user = authNotifier?.currentUser;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Provider Profile')),
-      body: ListView(
-        padding: AppConstants.paddingScreen,
-        children: [
+          // 3 KPI tiles
           Row(
             children: [
-              CircleAvatar(
-                radius: 36,
-                backgroundColor: AppColors.secondary,
-                backgroundImage:
-                    user?.photoUrl != null && user!.photoUrl!.isNotEmpty
-                    ? NetworkImage(user.photoUrl!)
-                    : null,
-                child: user?.photoUrl == null || user!.photoUrl!.isEmpty
-                    ? const Icon(
-                        Icons.handyman_rounded,
-                        size: 36,
-                        color: Colors.white,
-                      )
-                    : null,
-              ),
-              const SizedBox(width: AppConstants.spaceM),
+              const Expanded(child: _WorkerStatTile(value: '3', label: 'Jobs today')),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user?.name ?? 'Rashid Ali (Electrician)',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      user?.phoneNumber ?? '+92 300 7654321',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.badgeApprovedBg,
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusFull,
-                        ),
-                      ),
-                      child: const Text(
-                        'Verified & Police Cleared',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.badgeApprovedText,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: _WorkerStatTile(
+                  value: (worker?.averageRating ?? 4.9).toStringAsFixed(1),
+                  label: 'Rating',
                 ),
               ),
+              const SizedBox(width: 10),
+              const Expanded(child: _WorkerStatTile(value: '96%', label: 'Accepted')),
             ],
           ),
-          const SizedBox(height: AppConstants.spaceM),
-          OutlinedButton.icon(
-            onPressed: () {
-              Navigator.pushNamed(context, AppRoutes.profile);
-            },
-            icon: const Icon(Icons.edit_note_rounded, size: 18),
-            label: const Text('Edit Profile Details (Name & Photo)'),
-          ),
-          const SizedBox(height: AppConstants.spaceL),
-          const Divider(),
+          const SizedBox(height: 12),
 
-          ListTile(
-            leading: const Icon(
-              Icons.visibility_outlined,
-              color: AppColors.secondary,
+          // Amber New Job Request alert card
+          KhCard(
+            onTap: onOpenNewJob,
+            color: AppColors.amberBg,
+            borderColor: AppColors.accent,
+            borderWidth: 1.5,
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    borderRadius: BorderRadius.circular(AppConstants.radius14),
+                  ),
+                  child: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: AppColors.textPrimary,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'New job request',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Wiring repair · 1.8 km · Rs 500',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.amberDarkText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  height: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.textPrimary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.access_time_rounded, size: 13, color: Colors.white),
+                      SizedBox(width: 4),
+                      Text(
+                        '02:30',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            title: const Text('Preview My Public Profile'),
-            subtitle: const Text(
-              'See how thousands of customers view your rates & badges',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                AppRoutes.workerProfile,
-                arguments: user != null ? 'w_${user.uid}' : null,
-              );
-            },
           ),
-          ListTile(
-            leading: const Icon(Icons.tune_rounded, color: AppColors.secondary),
-            title: const Text('Edit Trade Rates & Skills'),
-            subtitle: const Text('Starting from Rs. 800/visit • UPS, Wiring'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
-          ),
-          ListTile(
-            leading: const Icon(
-              Icons.location_city_rounded,
-              color: AppColors.secondary,
+          const SizedBox(height: 14),
+
+          // Today's schedule
+          const Text(
+            "Today's schedule",
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
             ),
-            title: const Text('Service Areas Covered'),
-            subtitle: const Text('Farid Town, High Street, Scheme 2 (Sahiwal)'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.pushNamed(context, AppRoutes.mapLocation);
-            },
           ),
-          ListTile(
-            leading: const Icon(
-              Icons.verified_user_outlined,
-              color: AppColors.secondary,
+          const SizedBox(height: 8),
+          KhCard(
+            onTap: onOpenScheduledJob,
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 64,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '4:00 PM',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      Text(
+                        'Today',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Wiring repair · Ahmed Khan',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Farid Town, Sahiwal',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+              ],
             ),
-            title: const Text('Application / Verification Status'),
-            subtitle: const Text('Check your document review status'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.pushNamed(context, AppRoutes.workerApplicationStatus);
-            },
           ),
-          ListTile(
-            leading: const Icon(
-              Icons.notifications_outlined,
-              color: AppColors.secondary,
+          const SizedBox(height: 12),
+
+          // Emergency jobs 24/7 toggle card
+          KhCard(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.bolt_rounded,
+                  size: 24,
+                  color: AppColors.emergency,
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Emergency jobs (24/7)',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Earn extra on urgent calls',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                KhSwitch(value: emergencyJobs, onChanged: onEmergencyChanged),
+              ],
             ),
-            title: const Text('Notifications'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () =>
-                Navigator.pushNamed(context, AppRoutes.notifications),
-          ),
-          ListTile(
-            leading: const Icon(
-              Icons.help_outline_rounded,
-              color: AppColors.secondary,
-            ),
-            title: const Text('Help Center & Support'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.pushNamed(context, AppRoutes.helpCenter),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(
-              Icons.swap_horiz_rounded,
-              color: AppColors.primary,
-            ),
-            title: const Text('Switch to Customer Mode'),            subtitle: const Text('Book other trades and services'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              if (authNotifier != null) {
-                await authNotifier!.signInWithDemo(UserRole.customer);
-              }
-              if (context.mounted) {
-                Navigator.pushReplacementNamed(
-                  context,
-                  AppRoutes.customerDashboard,
-                );
-              }
-            },
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout, color: AppColors.error),
-            title: const Text(
-              'Sign Out',
-              style: TextStyle(
-                color: AppColors.error,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            onTap: () async {
-              if (authNotifier != null) {
-                await authNotifier!.signOut();
-              }
-              if (context.mounted) {
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  AppRoutes.login,
-                  (r) => false,
-                );
-              }
-            },
           ),
         ],
       ),
@@ -1162,53 +509,398 @@ class _ProviderProfileSettingsTab extends StatelessWidget {
   }
 }
 
-class _ProviderStatCard extends StatelessWidget {
-  final String title;
+class _WorkerStatTile extends StatelessWidget {
   final String value;
-  final IconData icon;
-  final Color color;
+  final String label;
 
-  const _ProviderStatCard({
+  const _WorkerStatTile({required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return KhCard(
+      radius: AppConstants.radius16,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Jobs Tab: Switches cleanly between Screen 27 (New Job) & Screen 28 (Active Job)
+// ---------------------------------------------------------------------------
+class _WorkerJobsTab extends StatefulWidget {
+  final AuthNotifier? authNotifier;
+  final WorkerModel? worker;
+  final bool showActiveJob;
+  final VoidCallback onAccepted;
+  final VoidCallback onDeclined;
+  final VoidCallback onCompleted;
+
+  const _WorkerJobsTab({
+    required this.authNotifier,
+    required this.worker,
+    required this.showActiveJob,
+    required this.onAccepted,
+    required this.onDeclined,
+    required this.onCompleted,
+  });
+
+  @override
+  State<_WorkerJobsTab> createState() => _WorkerJobsTabState();
+}
+
+class _WorkerJobsTabState extends State<_WorkerJobsTab> {
+  ServiceRequestModel? _liveRequest;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveRequests();
+  }
+
+  Future<void> _loadLiveRequests() async {
+    final workerId = widget.worker?.id ?? widget.authNotifier?.currentUser?.uid ?? '';
+    try {
+      final list = Firebase.apps.isNotEmpty
+          ? await FirestoreRequestService().getRequestsForWorker(workerId)
+          : await MockRequestService().getRequestsForWorker(workerId);
+      if (mounted && list.isNotEmpty) {
+        setState(() => _liveRequest = list.first);
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.showActiveJob ||
+        _liveRequest?.status == ServiceRequestStatus.inProgress ||
+        _liveRequest?.status == ServiceRequestStatus.accepted) {
+      return WorkerActiveJobScreen(
+        request: _liveRequest,
+        authNotifier: widget.authNotifier,
+        embedded: true,
+        onCompleted: widget.onCompleted,
+      );
+    }
+
+    return WorkerJobRequestScreen(
+      request: _liveRequest,
+      authNotifier: widget.authNotifier,
+      embedded: true,
+      onDecline: widget.onDeclined,
+      onAccept: widget.onAccepted,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Screen 29: Worker Earnings Tab
+// ---------------------------------------------------------------------------
+class _WorkerEarningsTab extends StatelessWidget {
+  const _WorkerEarningsTab();
+
+  static const _days = [
+    _DayBar('Sun', 41, null, false),
+    _DayBar('Mon', 82, null, false),
+    _DayBar('Tue', 61, null, false),
+    _DayBar('Wed', 99, 'Rs 2,900', false),
+    _DayBar('Thu', 58, null, false),
+    _DayBar('Fri', 44, null, false),
+    _DayBar('Sat', 109, 'Rs 3,200', true),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const KhHeader(title: 'Earnings', showBack: false),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Weekly Earnings hero card
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(AppConstants.radius20),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'This week',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.splashSubtleLight,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Rs 14,500',
+                        style: TextStyle(
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.1,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.trending_up_rounded,
+                            size: 16,
+                            color: AppColors.splashSubtleLight,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            '13 jobs completed · cash collected',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.splashSubtleLight,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Daily earnings 7-bar chart card
+                KhCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Daily earnings',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '13 to 19 Dec',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 170,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: _days.map((d) {
+                            return Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      d.peakLabel ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.visible,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      height: d.barHeight,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.vertical(
+                                          top: Radius.circular(6),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      d.label,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: d.boldDay
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: d.boldDay
+                                            ? AppColors.textPrimary
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Recent payouts card
+                const KhCard(
+                  padding: EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      _PayoutRow(
+                        title: 'Wiring repair · Ahmed Khan',
+                        time: 'Today, 4:50 PM',
+                        amount: 'Rs 850',
+                      ),
+                      SizedBox(height: 14),
+                      _PayoutRow(
+                        title: 'Fan installation · Sana R.',
+                        time: 'Today, 1:10 PM',
+                        amount: 'Rs 1,100',
+                      ),
+                      SizedBox(height: 14),
+                      _PayoutRow(
+                        title: 'Socket repair · Kamran A.',
+                        time: 'Today, 10:05 AM',
+                        amount: 'Rs 1,250',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Cash jobs are paid by the customer directly to you.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DayBar {
+  final String label;
+  final double barHeight;
+  final String? peakLabel;
+  final bool boldDay;
+  const _DayBar(this.label, this.barHeight, this.peakLabel, this.boldDay);
+}
+
+class _PayoutRow extends StatelessWidget {
+  final String title;
+  final String time;
+  final String amount;
+
+  const _PayoutRow({
     required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
+    required this.time,
+    required this.amount,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusM),
-        side: const BorderSide(color: AppColors.cardBorder),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spaceM),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: AppConstants.spaceS),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.primaryTint,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.handyman_outlined,
+            size: 20,
+            color: AppColors.primary,
+          ),
         ),
-      ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                time,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          amount,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primary,
+          ),
+        ),
+      ],
     );
   }
 }

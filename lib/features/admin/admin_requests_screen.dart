@@ -1,316 +1,351 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/service_request_model.dart';
-import '../../models/report_model.dart';
+import '../../services/auth_notifier.dart';
 import '../../services/firestore_request_service.dart';
-import '../../services/mock_support_services.dart';
+import '../../services/mock_request_service.dart';
+import 'admin_shell.dart';
 
-/// Admin screen for managing all service requests (overview + disputes).
+/// Screen 35: Bookings and claims management screen connected to FirestoreRequestService.
 class AdminRequestsScreen extends StatefulWidget {
-  const AdminRequestsScreen({super.key});
+  final AuthNotifier? authNotifier;
+
+  const AdminRequestsScreen({super.key, this.authNotifier});
 
   @override
   State<AdminRequestsScreen> createState() => _AdminRequestsScreenState();
 }
 
-class _AdminRequestsScreenState extends State<AdminRequestsScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  final FirestoreRequestService _requestService = FirestoreRequestService();
-  final MockReportService _reportService = MockReportService();
-
-  List<ServiceRequestModel> _allRequests = [];
-  List<ServiceRequestModel> _disputes = [];
-  List<ReportModel> _reports = [];
+class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
+  String _selectedFilter = 'All bookings';
+  String _searchQuery = '';
+  List<ServiceRequestModel> _requests = [];
   bool _isLoading = true;
+
+  static final List<_DemoBookingRow> _fallbackRows = [
+    const _DemoBookingRow('KH-2043', 'Ahmed Khan', 'Muhammad Imran', 'Wiring repair', 'Sahiwal', 'Standard', 'In progress', 'Rs 850'),
+    const _DemoBookingRow('KH-2042', 'Sana R.', 'Waqas Iqbal', 'Fan install', 'Sahiwal', 'Standard', 'Completed', 'Rs 1,100'),
+    const _DemoBookingRow('KH-2041', 'Kamran A.', 'Hamza Shafiq', 'Socket repair', 'Sahiwal', 'Emergency', 'Completed', 'Rs 1,250'),
+    const _DemoBookingRow('KH-2040', 'Ayesha N.', 'Faisal Mehmood', 'AC service', 'Faisalabad', 'Standard', 'Completed', 'Rs 2,500'),
+    const _DemoBookingRow('KH-2031', 'Ahmed Khan', 'Ali Raza', 'Tap leak', 'Sahiwal', 'Claim', 'Open', 'Rs 0'),
+    const _DemoBookingRow('KH-2029', 'Bushra T.', 'Bilal Ahmed', 'Door repair', 'Okara', 'Standard', 'Dispute', 'Rs 3,000'),
+    const _DemoBookingRow('KH-2027', 'Tariq M.', 'Naveed Anwar', 'Wall repair', 'Multan', 'Standard', 'Cancelled', 'Rs 0'),
+    const _DemoBookingRow('KH-2026', 'Hina S.', 'Zeeshan Khalid', 'Painting', 'Lahore', 'Standard', 'Completed', 'Rs 6,400'),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
     _loadData();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
-    final results = await Future.wait([
-      _requestService.getAllRequestsForAdmin(),
-      _reportService.getAllReports(),
-    ]);
-    if (mounted) {
-      setState(() {
-        _allRequests = results[0] as List<ServiceRequestModel>;
-        _disputes = _allRequests
-            .where((r) => r.status == ServiceRequestStatus.disputed)
-            .toList();
-        _reports = results[1] as List<ReportModel>;
-        _isLoading = false;
-      });
+    try {
+      final list = Firebase.apps.isNotEmpty
+          ? await FirestoreRequestService().getAllRequestsForAdmin()
+          : await MockRequestService().getAllRequestsForAdmin();
+      if (mounted) {
+        setState(() {
+          _requests = list;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _resolveDispute(
+    ServiceRequestModel req,
+    ServiceRequestStatus newStatus,
+  ) async {
+    if (Firebase.apps.isNotEmpty) {
+      await FirestoreRequestService().updateStatus(req.id, newStatus);
+    }
+    _loadData();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Manage Service Requests & Disputes'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: 'All (${_allRequests.length})'),
-            Tab(text: 'Disputes (${_disputes.length})'),
-            Tab(text: 'Reports (${_reports.length})'),
+    final disputeCount =
+        _requests.where((r) => r.status == ServiceRequestStatus.disputed).length;
+
+    return AdminShell(
+      activeIndex: 3,
+      pendingCount: 12,
+      title: 'Bookings and claims',
+      subtitle: 'Track jobs, emergencies, guarantee claims and disputes',
+      authNotifier: widget.authNotifier,
+      onSearchChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 700 ? 3 : 1;
+              final w = (constraints.maxWidth - (16 * (cols - 1))) / cols;
+              return Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  SizedBox(
+                    width: w,
+                    child: const AdminKpiCard(
+                      title: 'Open guarantee claims',
+                      value: '5',
+                      note: '2 due within 24 hours',
+                      icon: Icons.refresh_rounded,
+                    ),
+                  ),
+                  SizedBox(
+                    width: w,
+                    child: const AdminKpiCard(
+                      title: 'Emergency jobs today',
+                      value: '3',
+                      note: '1 still unassigned',
+                      icon: Icons.bolt_rounded,
+                    ),
+                  ),
+                  SizedBox(
+                    width: w,
+                    child: AdminKpiCard(
+                      title: 'Disputes',
+                      value: '${_requests.isEmpty ? 1 : disputeCount}',
+                      note: 'KH-2029 · Okara',
+                      icon: Icons.flag_outlined,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: const [
+              'All bookings',
+              'Emergency',
+              'Guarantee claims',
+              'Disputes',
+            ].map((tab) {
+              return KhFilterPill(
+                label: tab,
+                selected: _selectedFilter == tab,
+                onTap: () => setState(() => _selectedFilter = tab),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+
+          if (_isLoading)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (_requests.isNotEmpty)
+            _buildLiveTable()
+          else
+            _buildFallbackTable(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveTable() {
+    final filtered = _requests.where((r) {
+      final matchesSearch = _searchQuery.isEmpty ||
+          r.customerName.toLowerCase().contains(_searchQuery) ||
+          r.serviceCategory.toLowerCase().contains(_searchQuery) ||
+          r.id.toLowerCase().contains(_searchQuery);
+      if (_selectedFilter == 'Disputes') {
+        return matchesSearch && r.status == ServiceRequestStatus.disputed;
+      }
+      if (_selectedFilter == 'Emergency') {
+        return matchesSearch &&
+            (r.description.toLowerCase().contains('emergency') ||
+                (r.preferredTimeSlot?.toLowerCase().contains('asap') ?? false));
+      }
+      if (_selectedFilter == 'Guarantee claims') {
+        return matchesSearch &&
+            (r.disputeReason?.toLowerCase().contains('guarantee') ?? false);
+      }
+      return matchesSearch;
+    }).toList();
+
+    return KhCard(
+      padding: EdgeInsets.zero,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          headingRowColor: WidgetStateProperty.all(AppColors.background),
+          columns: const [
+            DataColumn(label: Text('Booking', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Customer', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Worker', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Service', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('City', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Amount', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.w700))),
           ],
+          rows: filtered.map((req) {
+            final code =
+                'KH-${req.id.substring(req.id.length > 4 ? req.id.length - 4 : 0).toUpperCase()}';
+            final amount = req.quotedAmount?.toInt() ?? req.budgetMax?.toInt() ?? 0;
+            return DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    code,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                DataCell(Text(req.customerName)),
+                DataCell(Text(req.workerName ?? 'Unassigned')),
+                DataCell(Text(req.serviceCategory)),
+                DataCell(Text(req.cityId)),
+                DataCell(_statusPill(req.status)),
+                DataCell(Text('Rs $amount')),
+                DataCell(
+                  req.status == ServiceRequestStatus.disputed
+                      ? TextButton(
+                          onPressed: () =>
+                              _resolveDispute(req, ServiceRequestStatus.completed),
+                          child: const Text(
+                            'Resolve',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        )
+                      : const Text('—'),
+                ),
+              ],
+            );
+          }).toList(),
         ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _RequestListTab(requests: _allRequests),
-                _DisputeListTab(
-                    disputes: _disputes,
-                    requestService: _requestService,
-                    onRefresh: _loadData),
-                _ReportsTab(
-                    reports: _reports,
-                    reportService: _reportService,
-                    onRefresh: _loadData),
-              ],
-            ),
-    );
-  }
-}
-
-// ─── All Requests Tab ───────────────────────────────────────────────────────
-
-class _RequestListTab extends StatelessWidget {
-  final List<ServiceRequestModel> requests;
-  const _RequestListTab({required this.requests});
-
-  @override
-  Widget build(BuildContext context) {
-    if (requests.isEmpty) {
-      return const Center(child: Text('No service requests found.'));
-    }
-    return ListView.separated(
-      padding: AppConstants.paddingScreen,
-      itemCount: requests.length,
-      separatorBuilder: (_, r) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final req = requests[index];
-        return Card(
-          child: ListTile(
-            title: Text('${req.serviceCategory} • ${req.customerName}'),
-            subtitle: Text(
-              '${req.serviceAddress} • Rs. ${req.quotedAmount?.toInt() ?? req.budgetMax?.toInt() ?? 0}',
-            ),
-            trailing: Chip(
-              label: Text(req.status.displayName,
-                  style: const TextStyle(fontSize: 11, color: Colors.white)),
-              backgroundColor: _statusColor(req.status),
-            ),
-          ),
-        );
-      },
     );
   }
 
-  Color _statusColor(ServiceRequestStatus status) {
+  Widget _buildFallbackTable() {
+    final rows = _fallbackRows.where((r) {
+      final matchesSearch = _searchQuery.isEmpty ||
+          r.code.toLowerCase().contains(_searchQuery) ||
+          r.customer.toLowerCase().contains(_searchQuery) ||
+          r.worker.toLowerCase().contains(_searchQuery) ||
+          r.service.toLowerCase().contains(_searchQuery);
+      if (_selectedFilter == 'Emergency') return matchesSearch && r.type == 'Emergency';
+      if (_selectedFilter == 'Guarantee claims') return matchesSearch && r.type == 'Claim';
+      if (_selectedFilter == 'Disputes') return matchesSearch && r.status == 'Dispute';
+      return matchesSearch;
+    }).toList();
+
+    return KhCard(
+      padding: EdgeInsets.zero,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          headingRowColor: WidgetStateProperty.all(AppColors.background),
+          columns: const [
+            DataColumn(label: Text('Booking', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Customer', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Worker', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Service', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('City', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
+            DataColumn(label: Text('Amount', style: TextStyle(fontWeight: FontWeight.w700))),
+          ],
+          rows: rows
+              .map(
+                (r) => DataRow(
+                  cells: [
+                    DataCell(
+                      Text(
+                        r.code,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    DataCell(Text(r.customer)),
+                    DataCell(Text(r.worker)),
+                    DataCell(Text(r.service)),
+                    DataCell(Text(r.city)),
+                    DataCell(Text(r.type)),
+                    DataCell(_demoPill(r.status)),
+                    DataCell(Text(r.amount)),
+                  ],
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _statusPill(ServiceRequestStatus status) {
     switch (status) {
       case ServiceRequestStatus.completed:
-        return AppColors.success;
-      case ServiceRequestStatus.disputed:
-      case ServiceRequestStatus.cancelled:
-        return AppColors.error;
+        return KhStatusPill.approved('Completed');
       case ServiceRequestStatus.inProgress:
-        return AppColors.secondary;
+        return KhStatusPill.inProgress('In progress');
+      case ServiceRequestStatus.disputed:
+        return KhStatusPill.rejected('Dispute');
+      case ServiceRequestStatus.cancelled:
+        return KhStatusPill.muted('Cancelled');
       default:
-        return AppColors.primary;
+        return KhStatusPill.pending(status.displayName);
+    }
+  }
+
+  Widget _demoPill(String status) {
+    switch (status) {
+      case 'Completed':
+        return KhStatusPill.approved('Completed');
+      case 'In progress':
+        return KhStatusPill.inProgress('In progress');
+      case 'Dispute':
+        return KhStatusPill.rejected('Dispute');
+      case 'Cancelled':
+        return KhStatusPill.muted('Cancelled');
+      default:
+        return KhStatusPill.pending(status);
     }
   }
 }
 
-// ─── Disputes Tab ───────────────────────────────────────────────────────────
-
-class _DisputeListTab extends StatelessWidget {
-  final List<ServiceRequestModel> disputes;
-  final FirestoreRequestService requestService;
-  final VoidCallback onRefresh;
-
-  const _DisputeListTab({
-    required this.disputes,
-    required this.requestService,
-    required this.onRefresh,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (disputes.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.gavel_rounded, size: 56, color: AppColors.textMuted),
-            SizedBox(height: 12),
-            Text('No Active Disputes',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            SizedBox(height: 4),
-            Text('All customer and worker orders are running smoothly.',
-                style: TextStyle(color: AppColors.textSecondary)),
-          ],
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: AppConstants.paddingScreen,
-      itemCount: disputes.length,
-      separatorBuilder: (_, r) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final req = disputes[index];
-        return Container(
-          padding: const EdgeInsets.all(AppConstants.spaceM),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppConstants.radiusM),
-            border: Border.all(color: AppColors.error.withAlpha(80)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('DISPUTE #${req.id.substring(0, 8).toUpperCase()}',
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.error)),
-                  Text(_formatDate(req.createdAt),
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.textMuted)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text('${req.serviceCategory} • ${req.customerName}',
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700)),
-              Text('Assigned Worker: ${req.workerName ?? 'Unassigned'}',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withAlpha(15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text('Reason: ${req.disputeReason ?? "No reason specified."}',
-                    style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w600)),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton(
-                    onPressed: () async {
-                      await requestService.updateStatus(
-                          req.id, ServiceRequestStatus.cancelled);
-                      onRefresh();
-                    },
-                    style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error),
-                    child: const Text('Cancel Request'),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: () async {
-                      await requestService.updateStatus(
-                          req.id, ServiceRequestStatus.completed);
-                      onRefresh();
-                    },
-                    style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.success),
-                    child: const Text('Resolve & Complete'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  String _formatDate(DateTime dt) {
-    return '${dt.day}/${dt.month}/${dt.year}  ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-// ─── Reports Tab ────────────────────────────────────────────────────────────
-
-class _ReportsTab extends StatelessWidget {
-  final List<ReportModel> reports;
-  final MockReportService reportService;
-  final VoidCallback onRefresh;
-
-  const _ReportsTab({
-    required this.reports,
-    required this.reportService,
-    required this.onRefresh,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (reports.isEmpty) {
-      return const Center(child: Text('No submitted reports.'));
-    }
-    return ListView.separated(
-      padding: AppConstants.paddingScreen,
-      itemCount: reports.length,
-      separatorBuilder: (_, r) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final r = reports[index];
-        return Card(
-          child: ListTile(
-            title: Text('${r.reason} • ${r.reporterName}'),
-            subtitle: Text(r.details ?? 'No details provided'),
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: r.status == ReportStatus.pending
-                    ? AppColors.error.withAlpha(20)
-                    : AppColors.success.withAlpha(20),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                r.status.displayName,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: r.status == ReportStatus.pending
-                      ? AppColors.error
-                      : AppColors.success,
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
+class _DemoBookingRow {
+  final String code;
+  final String customer;
+  final String worker;
+  final String service;
+  final String city;
+  final String type;
+  final String status;
+  final String amount;
+  const _DemoBookingRow(
+    this.code,
+    this.customer,
+    this.worker,
+    this.service,
+    this.city,
+    this.type,
+    this.status,
+    this.amount,
+  );
 }

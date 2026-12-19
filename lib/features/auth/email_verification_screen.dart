@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/user_role.dart';
 import '../../services/auth_notifier.dart';
 
-/// Screen requiring users to verify their Email address before entering Dashboard.
+/// Email verification gate screen styled in the KaamHub design system.
 class EmailVerificationScreen extends StatefulWidget {
   final AuthNotifier authNotifier;
 
@@ -56,8 +55,8 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       if (isVerified) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            backgroundColor: AppColors.success,
-            content: Text('Email verified successfully! Welcome to KaamHub.'),
+            backgroundColor: AppColors.primary,
+            content: Text('Email verified! Welcome to KaamHub.'),
           ),
         );
         _navigateToDashboard();
@@ -88,7 +87,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       if (!mounted) return;
       setState(() {
         _message =
-            'A new verification link has been sent to ${widget.authNotifier.currentUser?.email ?? 'your email'}.';
+            'Verification link sent to ${widget.authNotifier.currentUser?.email ?? 'your email'}.';
       });
     } catch (e) {
       setState(() {
@@ -101,138 +100,115 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = widget.authNotifier.currentUser;
-    final email = user?.email ?? 'your registered email';
+    final email =
+        widget.authNotifier.currentUser?.email ?? 'your registered email';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Email Verification Required'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            tooltip: 'Sign Out',
-            onPressed: () async {
-              await widget.authNotifier.signOut();
-              if (context.mounted) {
-                Navigator.pushReplacementNamed(context, AppRoutes.welcome);
-              }
-            },
-          ),
-        ],
-      ),
+      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: AppConstants.paddingScreen,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppConstants.spaceL),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withAlpha(20),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.mark_email_unread_rounded,
-                    size: 64,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceL),
-                const Text(
-                  'Verify Your Email Address',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceS),
-                Text(
-                  'We sent a verification link to:\n$email\n\nPlease verify your email to access the KaamHub Dashboard.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceL),
-
-                if (_message != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withAlpha(20),
-                      borderRadius:
-                          BorderRadius.circular(AppConstants.radiusM),
-                    ),
-                    child: Text(
-                      _message!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.success,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceM),
-                ],
-
-                if (_error != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withAlpha(20),
-                      borderRadius:
-                          BorderRadius.circular(AppConstants.radiusM),
-                    ),
-                    child: Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceM),
-                ],
-
-                PrimaryButton(
-                  text: 'I\'ve Verified My Email — Continue',
-                  icon: Icons.check_circle_outline_rounded,
-                  isLoading: _isChecking,
-                  onPressed: _checkVerificationStatus,
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-
-                OutlinedButton.icon(
-                  onPressed: _isResending ? null : _resendVerificationEmail,
-                  icon: const Icon(Icons.send_rounded, size: 18),
-                  label: Text(_isResending
-                      ? 'Resending Email...'
-                      : 'Resend Verification Link'),
-                ),
-                const SizedBox(height: AppConstants.spaceL),
-
-                TextButton(
-                  onPressed: () async {
-                    await widget.authNotifier.signOut();
-                    if (context.mounted) {
-                      Navigator.pushReplacementNamed(
-                          context, AppRoutes.welcome);
-                    }
-                  },
-                  child: const Text('Log out and use a different account'),
-                ),
-              ],
+        child: Column(
+          children: [
+            KhHeader(
+              title: 'Verify your email',
+              showBack: false,
+              trailing: KhIconBoxButton(
+                icon: Icons.logout_rounded,
+                onTap: () async {
+                  await widget.authNotifier.signOut();
+                  if (context.mounted) {
+                    Navigator.pushReplacementNamed(context, AppRoutes.welcome);
+                  }
+                },
+              ),
             ),
-          ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 104,
+                        height: 104,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.mark_email_unread_outlined,
+                          size: 48,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Check your inbox',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'We sent a verification link to $email. Click it, then tap Continue below.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                    if (_message != null) ...[
+                      const SizedBox(height: 16),
+                      KhCard(
+                        color: AppColors.primaryTint,
+                        borderColor: AppColors.primaryTintBorder,
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _message!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      KhCard(
+                        color: AppColors.emergencyBg,
+                        borderColor: AppColors.emergencyBorder,
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.emergencyDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    KhActionButton.primary(
+                      label: 'I have verified, continue',
+                      isLoading: _isChecking,
+                      onPressed: _checkVerificationStatus,
+                    ),
+                    const SizedBox(height: 10),
+                    KhActionButton.outlined(
+                      label: _isResending ? 'Sending...' : 'Resend email',
+                      onPressed: _isResending ? null : _resendVerificationEmail,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

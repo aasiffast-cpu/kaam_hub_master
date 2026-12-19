@@ -5,14 +5,13 @@ import '../../app/routes.dart';
 import '../../controllers/auth_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/widgets/app_text_field.dart';
-import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/user_model.dart';
 import '../../models/user_role.dart';
 import '../../services/auth_notifier.dart';
 
-/// Dedicated Login screen (MVC/GetX View) supporting Firebase Email & Password
-/// authentication, session persistence, Forgot Password, and Phone OTP fallback.
+/// Email & Password / Phone OTP Login Screen styled in the KaamHub design system.
+/// Preserves Firebase Email/Password auth & AuthController MVC integration.
 class LoginScreen extends StatefulWidget {
   final AuthNotifier authNotifier;
 
@@ -30,7 +29,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _usePhoneOtp = false;
   bool _obscurePassword = true;
-  bool _rememberMe = true;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -147,259 +145,191 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Account Login')),
+      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: AppConstants.paddingScreen,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: AppConstants.spaceM),
-
-                // Brand Logo & Header
-                Center(
-                  child: Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withAlpha(50),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.handyman_rounded,
-                      color: Colors.white,
-                      size: 38,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceM),
-                const Text(
-                  'Welcome Back to KaamHub',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceXS),
-                const Text(
-                  'Log in to manage your bookings, services, and account profile',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppConstants.spaceXL),
-
-                if (!_usePhoneOtp) ...[
-                  AppTextField(
-                    controller: _emailController,
-                    label: 'Email Address',
-                    hintText: 'student@university.edu.pk',
-                    keyboardType: TextInputType.emailAddress,
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    validator: (val) {
-                      final text = val?.trim() ?? '';
-                      if (text.isEmpty) {
-                        return 'Please enter your email address';
-                      }
-                      if (!GetUtils.isEmail(text)) {
-                        return 'Please enter a valid email address';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppConstants.spaceM),
-                  AppTextField(
-                    controller: _passwordController,
-                    label: 'Password',
-                    hintText: '••••••••',
-                    obscureText: _obscurePassword,
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.isEmpty) {
-                        return 'Please enter your password';
-                      }
-                      if (val.length < 6) {
-                        return 'Password must be at least 6 characters';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppConstants.spaceXS),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.pushNamed(context, AppRoutes.forgotPassword);
-                      },
-                      child: const Text(
-                        'Forgot Password?',
+        child: Column(
+          children: [
+            const KhHeader(title: 'Sign in to KaamHub'),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Log in with your email and password or switch to mobile OTP.',
                         style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: AppColors.textSecondary,
                         ),
                       ),
-                    ),
-                  ),
-                ] else ...[
-                  AppTextField(
-                    controller: _phoneController,
-                    label: 'Registered Mobile Number',
-                    hintText: '0300 1234567',
-                    keyboardType: TextInputType.phone,
-                    prefixIcon: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.centerLeft,
-                      width: 70,
-                      child: const Text(
-                        '🇵🇰 +92',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: AppColors.textPrimary,
-                        ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          KhFilterPill(
+                            label: 'Email & Password',
+                            selected: !_usePhoneOtp,
+                            onTap: () => setState(() => _usePhoneOtp = false),
+                          ),
+                          const SizedBox(width: 8),
+                          KhFilterPill(
+                            label: 'Phone OTP',
+                            selected: _usePhoneOtp,
+                            onTap: () => setState(() => _usePhoneOtp = true),
+                          ),
+                        ],
                       ),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter your mobile number';
-                      }
-                      final clean = val.replaceAll(RegExp(r'[^0-9]'), '');
-                      if (clean.length < 9) {
-                        return 'Enter a valid 10 or 11 digit mobile number';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppConstants.spaceM),
-                ],
-
-                // Keep Signed In & Auth Mode Switch
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: _rememberMe,
-                          onChanged: (v) =>
-                              setState(() => _rememberMe = v ?? true),
-                          activeColor: AppColors.primary,
+                      const SizedBox(height: 18),
+                      if (!_usePhoneOtp) ...[
+                        KhInputBox(
+                          controller: _emailController,
+                          label: 'Email address',
+                          hintText: 'ahmed@example.com',
+                          icon: Icons.email_outlined,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (v) {
+                            if (v == null || !v.contains('@')) {
+                              return 'Enter a valid email address';
+                            }
+                            return null;
+                          },
                         ),
-                        const Text(
-                          'Keep me logged in',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
+                        const SizedBox(height: 14),
+                        KhInputBox(
+                          controller: _passwordController,
+                          label: 'Password',
+                          hintText: '••••••••',
+                          icon: Icons.lock_outline_rounded,
+                          obscureText: _obscurePassword,
+                          validator: (v) {
+                            if (v == null || v.isEmpty) {
+                              return 'Enter your password';
+                            }
+                            return null;
+                          },
+                          suffix: IconButton(
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              color: AppColors.textSecondary,
+                            ),
+                            onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword),
                           ),
                         ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.forgotPassword,
+                            ),
+                            child: const Text(
+                              'Forgot Password?',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        Row(
+                          children: [
+                            Container(
+                              width: 96,
+                              height: 54,
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius:
+                                    BorderRadius.circular(AppConstants.radius14),
+                                border: Border.all(
+                                    color: AppColors.cardBorder, width: 1.5),
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  'PK +92',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: KhInputBox(
+                                controller: _phoneController,
+                                hintText: '300 1234567',
+                                keyboardType: TextInputType.phone,
+                                validator: (v) {
+                                  final clean = (v ?? '').replaceAll(' ', '');
+                                  if (clean.length < 10) {
+                                    return 'Enter a valid 10-digit number';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
                       ],
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _usePhoneOtp = !_usePhoneOtp;
-                          _errorMessage = null;
-                        });
-                      },
-                      child: Text(
-                        _usePhoneOtp
-                            ? 'Use Email & Password'
-                            : 'Use Phone OTP',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                      if (_errorMessage != null) ...[
+                        KhCard(
+                          color: AppColors.emergencyBg,
+                          borderColor: AppColors.emergencyBorder,
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.emergencyDark,
+                            ),
+                          ),
                         ),
+                        const SizedBox(height: 14),
+                      ],
+                      KhActionButton.primary(
+                        label: _usePhoneOtp ? 'Send OTP' : 'Log In',
+                        isLoading: _isLoading,
+                        onPressed: _handleLogin,
                       ),
-                    ),
-                  ],
-                ),
-
-                if (_errorMessage != null) ...[
-                  const SizedBox(height: AppConstants.spaceS),
-                  Container(
-                    padding: const EdgeInsets.all(AppConstants.spaceM),
-                    decoration: BoxDecoration(
-                      color: AppColors.error.withAlpha(20),
-                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                    ),
-                    child: Text(
-                      _errorMessage!,
-                      style: const TextStyle(
-                        color: AppColors.error,
-                        fontSize: 13,
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'New to KaamHub? ',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                          GestureDetector(
+                            onTap: () => Navigator.pushReplacementNamed(
+                              context,
+                              AppRoutes.signUp,
+                            ),
+                            child: const Text(
+                              'Sign Up',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                    ],
                   ),
-                ],
-
-                const SizedBox(height: AppConstants.spaceL),
-
-                PrimaryButton(
-                  text: _usePhoneOtp ? 'Send Login OTP Code' : 'Log In',
-                  isLoading: _isLoading,
-                  icon:
-                      _usePhoneOtp ? Icons.sms_outlined : Icons.login_rounded,
-                  onPressed: _handleLogin,
                 ),
-
-                const SizedBox(height: AppConstants.spaceL),
-
-                // Sign Up Switch Prompt
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      "Don't have an account? ",
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14,
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.pushReplacementNamed(
-                          context,
-                          AppRoutes.signUp,
-                        );
-                      },
-                      child: const Text(
-                        'Sign Up Now',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.spaceXL),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -35,31 +35,41 @@ void main() {
     });
   });
 
-  group('Splash Screen tests', () {
-    testWidgets('SplashScreen displays brand mark, English/Urdu buttons, and navigates', (
-      WidgetTester tester,
-    ) async {
+  group('Splash & Language Selection tests', () {
+    testWidgets(
+        'SplashScreen displays brand mark, navigates to LanguageSelectionScreen and switches to Urdu RTL',
+        (WidgetTester tester) async {
+      LocaleNotifier().setLanguage('en');
+
       await tester.pumpWidget(
         const KaamHubApp(initialRoute: AppRoutes.splash),
       );
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('KaamHub'), findsOneWidget);
-      expect(find.text('English'), findsOneWidget);
-      expect(find.text('اردو'), findsOneWidget);
+      expect(find.text('کام ہب'), findsOneWidget);
+      expect(find.text('Get started'), findsOneWidget);
       expect(find.byType(SplashScreen), findsOneWidget);
 
-      // Tap Urdu language button
+      // Tap Get started -> opens LanguageSelectionScreen (Screen 02)
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('اردو'), findsOneWidget);
+
+      // Tap Urdu language option
       await tester.tap(find.text('اردو'));
       await tester.pump();
 
       expect(LocaleNotifier().isUrdu, isTrue);
+      expect(find.text('جاری رکھیں'), findsOneWidget);
 
-      // Tap Get Started button to navigate
-      final getStartedFinder = find.textContaining('شروع کریں');
-      expect(getStartedFinder, findsOneWidget);
-      await tester.tap(getStartedFinder);
+      // Tap Continue in Urdu to navigate to RoleSelectionScreen
+      await tester.tap(find.text('جاری رکھیں'));
       await tester.pumpAndSettle();
+
+      expect(find.text('آپ کام ہب کیسے استعمال کریں گے؟'), findsOneWidget);
 
       // Reset locale back to English
       LocaleNotifier().setLanguage('en');

@@ -1,21 +1,28 @@
-import 'dart:convert';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/kaamhub_ui.dart';
+import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_request_service.dart';
 import '../../services/image_picker_service.dart';
+import '../../services/location_service.dart';
+import '../../services/mock_request_service.dart';
 
-/// Screen for customers to create a new structured service request.
+/// Screen 13: Book a service screen matching KaamHub app screens.html.
 class CreateRequestScreen extends StatefulWidget {
   final AuthNotifier? authNotifier;
   final String? preselectedCategory;
+  final WorkerModel? worker;
 
   const CreateRequestScreen({
     super.key,
     this.authNotifier,
     this.preselectedCategory,
+    this.worker,
   });
 
   @override
@@ -23,534 +30,522 @@ class CreateRequestScreen extends StatefulWidget {
 }
 
 class _CreateRequestScreenState extends State<CreateRequestScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _descController = TextEditingController();
-  final _addressController = TextEditingController();
-  final _budgetMinController = TextEditingController();
-  final _budgetMaxController = TextEditingController();
+  final TextEditingController _descController = TextEditingController();
+  final LocationService _locationService = LocationService();
 
-  String _selectedCategory = '';
-  String _selectedCity = 'city_sahiwal';
-  String _selectedCityName = 'Sahiwal';
-  DateTime? _preferredDate;
-  String? _preferredTimeSlot;
-  String? _attachedImageUrl;
-  bool _isEmergency = false;
-  bool _isQuoteBased = true;
-  bool _isLoading = false;
+  late String _selectedCategory;
+  late String _selectedSubtask;
+  int _selectedDayOffset = 0;
+  String _selectedTime = '4:00 PM';
+  String _addressText = '';
+  String? _photoUrl;
+  String? _videoUrl;
+  bool _isSubmitting = false;
 
-  final List<Map<String, String>> _categories = [
-    {'id': 'Plumber', 'label': 'Plumber - پلمبر'},
-    {'id': 'Electrician', 'label': 'Electrician - الیکٹریشن'},
-    {'id': 'Mistri / Mason', 'label': 'Mistri / Mason - مستری'},
-    {'id': 'Car Washer', 'label': 'Car Washer - کار واشر'},
-    {'id': 'Mechanic', 'label': 'Mechanic - مکینک'},
-    {'id': 'Painter', 'label': 'Painter - پینٹر'},
-    {'id': 'Carpenter', 'label': 'Carpenter - ترکھان'},
-    {'id': 'Cleaner / Sweeper', 'label': 'Cleaner - صفائی'},
+  static const List<String> _times = [
+    '2:00 PM',
+    '4:00 PM',
+    '6:00 PM',
+    '8:00 PM',
   ];
 
-  final List<Map<String, String>> _cities = [
-    {'id': 'city_sahiwal', 'name': 'Sahiwal'},
-    {'id': 'city_okara', 'name': 'Okara'},
-    {'id': 'city_lahore', 'name': 'Lahore'},
-  ];
+  static const Map<String, List<String>> _subtasksByCategory = {
+    'Electrician': [
+      'Wiring repair',
+      'Fan install',
+      'Switch or socket',
+      'Other',
+    ],
+    'Plumber': [
+      'Tap leak repair',
+      'Drain block',
+      'Geyser service',
+      'Other',
+    ],
+    'AC repair': [
+      'AC gas refill',
+      'General service',
+      'Cooling issue',
+      'Other',
+    ],
+  };
 
-  final List<String> _timeSlots = [
-    '8:00 AM - 10:00 AM',
-    '10:00 AM - 12:00 PM',
-    '12:00 PM - 2:00 PM',
-    '2:00 PM - 4:00 PM',
-    '4:00 PM - 6:00 PM',
-    '6:00 PM - 8:00 PM',
-  ];
+  List<String> get _subtasks =>
+      _subtasksByCategory[_selectedCategory] ??
+      [
+        '$_selectedCategory repair',
+        'Installation',
+        'Inspection',
+        'Other',
+      ];
 
   @override
   void initState() {
     super.initState();
-    _selectedCategory =
-        widget.preselectedCategory ?? _categories.first['id']!;
+    _selectedCategory = widget.worker?.serviceCategory ??
+        widget.preselectedCategory ??
+        'Electrician';
+    _selectedSubtask = _subtasks.first;
+    _addressText = _locationService.streetAddress.isNotEmpty
+        ? _locationService.streetAddress
+        : 'House 14, Street 3, Farid Town, ${_locationService.selectedCity.name}';
   }
 
   @override
   void dispose() {
     _descController.dispose();
-    _addressController.dispose();
-    _budgetMinController.dispose();
-    _budgetMaxController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now().add(const Duration(days: 1)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
+  List<DateTime> get _upcomingDays => List.generate(
+        5,
+        (i) => DateTime.now().add(Duration(days: i)),
+      );
+
+  String _weekdayShort(DateTime d) {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return names[d.weekday - 1];
+  }
+
+  Future<void> _changeLocation() async {
+    final res = await Navigator.pushNamed(
+      context,
+      AppRoutes.mapLocation,
+      arguments: {'cityId': _locationService.selectedCity.id},
     );
-    if (picked != null) {
-      setState(() => _preferredDate = picked);
+    if (res is Map && res['address'] != null && mounted) {
+      setState(() => _addressText = res['address'] as String);
     }
   }
 
-  void _attachProblemPhoto() {
-    ImagePickerService.showPickerSheet(
-      context: context,
-      title: 'Attach Photo of Problem',
-      onImageSelected: (url) {
-        setState(() => _attachedImageUrl = url);
-      },
-    );
-  }
-
-  Future<void> _submitRequest() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_selectedCategory.isEmpty) {
-      _showError('Please select a service category');
-      return;
-    }
-
-    setState(() => _isLoading = true);
+  Future<void> _submitBooking() async {
+    setState(() => _isSubmitting = true);
+    final user = widget.authNotifier?.currentUser;
+    final visitFee = widget.worker?.startingRate ?? 500.0;
+    final selectedDate = _upcomingDays[_selectedDayOffset];
+    final desc = _descController.text.trim().isEmpty
+        ? _selectedSubtask
+        : '$_selectedSubtask: ${_descController.text.trim()}';
 
     try {
-      final user = widget.authNotifier?.currentUser;
-      final request = await FirestoreRequestService().createRequest(
-        customerId: user?.uid ?? 'cust_${DateTime.now().millisecondsSinceEpoch}',
-        customerName: user?.name ?? 'Guest Customer',
-        serviceCategory: _selectedCategory,
-        description: _descController.text.trim(),
-        serviceAddress: _addressController.text.trim(),
-        cityId: _selectedCity,
-        preferredDate: _preferredDate,
-        preferredTimeSlot: _preferredTimeSlot,
-        budgetMin: double.tryParse(_budgetMinController.text),
-        budgetMax: double.tryParse(_budgetMaxController.text),
-        isQuoteBased: _isQuoteBased,
-      );
+      String requestId;
+      if (Firebase.apps.isNotEmpty) {
+        final req = await FirestoreRequestService().createRequest(
+          customerId: user?.uid ?? 'cust_guest',
+          customerName: user?.name ?? 'Ahmed Khan',
+          serviceCategory: _selectedCategory,
+          description: desc,
+          serviceAddress: _addressText,
+          cityId: _locationService.selectedCity.id,
+          preferredDate: selectedDate,
+          preferredTimeSlot: _selectedTime,
+          budgetMin: visitFee,
+          budgetMax: visitFee * 2,
+          isQuoteBased: false,
+        );
+        requestId = req.id;
+      } else {
+        final req = await MockRequestService().createRequest(
+          customerId: user?.uid ?? 'cust_guest',
+          customerName: user?.name ?? 'Ahmed Khan',
+          serviceCategory: _selectedCategory,
+          description: desc,
+          serviceAddress: _addressText,
+          cityId: _locationService.selectedCity.id,
+          preferredDate: selectedDate,
+          preferredTimeSlot: _selectedTime,
+          budgetMin: visitFee,
+          budgetMax: visitFee * 2,
+          isQuoteBased: false,
+        );
+        requestId = req.id;
+      }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: AppColors.success,
-          content: Row(
-            children: [
-              Icon(Icons.check_circle, color: Colors.white),
-              SizedBox(width: 8),
-              Text('Service request sent successfully!'),
-            ],
-          ),
-        ),
+      Navigator.pushReplacementNamed(
+        context,
+        AppRoutes.requestDetail,
+        arguments: {'requestId': requestId, 'isWorkerView': false},
       );
-      Navigator.pop(context, request);
     } catch (e) {
-      if (mounted) _showError(e.toString());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.error,
+            content: Text('Booking failed: $e'),
+          ),
+        );
+      }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _isSubmitting = false);
     }
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppColors.error,
-        content: Text(msg),
-      ),
-    );
-  }
-
-  Widget _renderImage(String url) {
-    if (url.startsWith('data:image')) {
-      try {
-        final base64Data = url.split(',').last;
-        return Image.memory(base64Decode(base64Data), fit: BoxFit.cover);
-      } catch (_) {}
-    }
-    return Image.network(url, fit: BoxFit.cover);
   }
 
   @override
   Widget build(BuildContext context) {
+    final workerLabel = widget.worker != null
+        ? '${widget.worker!.displayName} · $_selectedCategory'
+        : '$_selectedCategory · ${_locationService.selectedCity.name}';
+    final visitFee = (widget.worker?.startingRate ?? 500).toStringAsFixed(0);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create Service Request'),
-      ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: AppConstants.paddingScreen,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Info banner
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.info.withAlpha(20),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(color: AppColors.info.withAlpha(50)),
-                ),
-                child: const Row(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            KhHeader(
+              title: 'Book a service',
+              subtitle: workerLabel,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.info_outline, color: AppColors.info, size: 20),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Describe your problem clearly and attach a photo so providers can send exact quotes.',
-                        style:
-                            TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    const Text(
+                      'What do you need?',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceL),
-
-              // Service Category
-              _buildSectionTitle('Service Category *'),
-              const SizedBox(height: AppConstants.spaceS),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedCategory,
-                decoration: _inputDecoration('Select category'),
-                items: _categories
-                    .map((cat) => DropdownMenuItem(
-                          value: cat['id'],
-                          child: Text(cat['label']!),
-                        ))
-                    .toList(),
-                onChanged: (val) =>
-                    setState(() => _selectedCategory = val ?? ''),
-                validator: (val) =>
-                    (val == null || val.isEmpty) ? 'Select a category' : null,
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // City
-              _buildSectionTitle('City *'),
-              const SizedBox(height: AppConstants.spaceS),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedCity,
-                decoration: _inputDecoration('Select city'),
-                items: _cities
-                    .map((city) => DropdownMenuItem(
-                          value: city['id'],
-                          child: Text(city['name']!),
-                        ))
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    setState(() {
-                      _selectedCity = val;
-                      _selectedCityName =
-                          _cities.firstWhere((c) => c['id'] == val)['name']!;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Service Address
-              _buildSectionTitle('Service Address *'),
-              const SizedBox(height: AppConstants.spaceS),
-              TextFormField(
-                controller: _addressController,
-                decoration: _inputDecoration(
-                    'e.g. House #12, Block B, $_selectedCityName'),
-                maxLines: 2,
-                validator: (val) =>
-                    (val == null || val.trim().isEmpty)
-                        ? 'Address is required'
-                        : null,
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Problem Description
-              _buildSectionTitle('Describe the Problem *'),
-              const SizedBox(height: AppConstants.spaceS),
-              TextFormField(
-                controller: _descController,
-                decoration: _inputDecoration(
-                    'Describe what needs to be done in detail...'),
-                maxLines: 4,
-                maxLength: 500,
-                validator: (val) =>
-                    (val == null || val.trim().length < 10)
-                        ? 'Please describe the problem (min 10 characters)'
-                        : null,
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Problem Photo Attachment
-              _buildSectionTitle('Attach Problem Photo (Optional)'),
-              const SizedBox(height: AppConstants.spaceS),
-              if (_attachedImageUrl != null) ...[
-                Stack(
-                  alignment: Alignment.topRight,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                      child: Container(
-                        height: 160,
-                        width: double.infinity,
-                        color: Colors.black12,
-                        child: _renderImage(_attachedImageUrl!),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _subtasks
+                          .map((task) => KhFilterPill(
+                                label: task,
+                                selected: _selectedSubtask == task,
+                                onTap: () =>
+                                    setState(() => _selectedSubtask = task),
+                              ))
+                          .toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    KhInputBox(
+                      controller: _descController,
+                      label: 'Describe the problem',
+                      hintText:
+                          'e.g. Bedroom sockets keep tripping the breaker since last night.',
+                      maxLines: 3,
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Photos or videos',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.cancel, color: Colors.red),
-                      onPressed: () => setState(() => _attachedImageUrl = null),
-                    ),
-                  ],
-                ),
-              ] else ...[
-                OutlinedButton.icon(
-                  onPressed: _attachProblemPhoto,
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Take Photo / Select Image'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Preferred Date
-              _buildSectionTitle('Preferred Date'),
-              const SizedBox(height: AppConstants.spaceS),
-              InkWell(
-                onTap: _pickDate,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppColors.cardBorder),
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.radiusS),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.calendar_today_rounded,
-                          color: AppColors.primary, size: 20),
-                      const SizedBox(width: 12),
-                      Text(
-                        _preferredDate != null
-                            ? '${_preferredDate!.day}/${_preferredDate!.month}/${_preferredDate!.year}'
-                            : 'Select preferred date (optional)',
-                        style: TextStyle(
-                          color: _preferredDate != null
-                              ? AppColors.textPrimary
-                              : AppColors.textMuted,
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _MediaSlot(
+                          icon: Icons.image_outlined,
+                          label: _photoUrl != null ? 'Added' : 'Photo',
+                          filled: _photoUrl != null,
+                          onTap: () => ImagePickerService.showPickerSheet(
+                            context: context,
+                            title: 'Add Problem Photo',
+                            onImageSelected: (u) =>
+                                setState(() => _photoUrl = u),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Time Slot
-              _buildSectionTitle('Preferred Time Slot'),
-              const SizedBox(height: AppConstants.spaceS),
-              DropdownButtonFormField<String>(
-                initialValue: _preferredTimeSlot,
-                decoration: _inputDecoration('Select time slot (optional)'),
-                items: [
-                  const DropdownMenuItem(
-                      value: null, child: Text('Any time')),
-                  ..._timeSlots.map((slot) =>
-                      DropdownMenuItem(value: slot, child: Text(slot))),
-                ],
-                onChanged: (val) =>
-                    setState(() => _preferredTimeSlot = val),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // 24/7 Emergency Request Tag
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: _isEmergency
-                      ? AppColors.error.withAlpha(20)
-                      : AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusM),
-                  border: Border.all(
-                    color: _isEmergency ? AppColors.error : AppColors.cardBorder,
-                  ),
-                ),
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: _isEmergency
-                          ? AppColors.error
-                          : AppColors.textMuted.withAlpha(30),
-                      shape: BoxShape.circle,
+                        const SizedBox(width: 10),
+                        _MediaSlot(
+                          icon: Icons.videocam_outlined,
+                          label: _videoUrl != null ? 'Added' : 'Video',
+                          filled: _videoUrl != null,
+                          onTap: () => ImagePickerService.showPickerSheet(
+                            context: context,
+                            title: 'Add Problem Video',
+                            onImageSelected: (u) =>
+                                setState(() => _videoUrl = u),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        GestureDetector(
+                          onTap: () => ImagePickerService.showPickerSheet(
+                            context: context,
+                            title: 'Add Attachment',
+                            onImageSelected: (u) =>
+                                setState(() => _photoUrl = u),
+                          ),
+                          child: Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.primary,
+                                width: 2,
+                              ),
+                            ),
+                            child: const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.add_rounded,
+                                    color: AppColors.primary, size: 22),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Add',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Icon(
-                      Icons.warning_amber_rounded,
-                      color: _isEmergency ? Colors.white : AppColors.textMuted,
-                      size: 20,
-                    ),
-                  ),
-                  title: const Text(
-                    '24/7 Urgent Emergency Request 🚨',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Pipes leaking, short circuits, or gas leak — alerts nearby workers instantly!',
-                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                  value: _isEmergency,
-                  activeTrackColor: AppColors.error,
-                  onChanged: (val) => setState(() => _isEmergency = val),
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceM),
-
-              // Pricing Type
-              _buildSectionTitle('Pricing Type'),
-              const SizedBox(height: AppConstants.spaceS),
-              Row(
-                children: [
-                  Expanded(
-                    child: _PricingTypeCard(
-                      title: 'Get Quote',
-                      subtitle: 'Provider will send a price',
-                      icon: Icons.request_quote_rounded,
-                      isSelected: _isQuoteBased,
-                      onTap: () => setState(() => _isQuoteBased = true),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _PricingTypeCard(
-                      title: 'Set Budget',
-                      subtitle: 'Enter your min/max budget',
-                      icon: Icons.account_balance_wallet_rounded,
-                      isSelected: !_isQuoteBased,
-                      onTap: () => setState(() => _isQuoteBased = false),
-                    ),
-                  ),
-                ],
-              ),
-              if (!_isQuoteBased) ...[
-                const SizedBox(height: AppConstants.spaceM),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _budgetMinController,
-                        decoration:
-                            _inputDecoration('Min budget (Rs.)'),
-                        keyboardType: TextInputType.number,
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Date',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _budgetMaxController,
-                        decoration:
-                            _inputDecoration('Max budget (Rs.)'),
-                        keyboardType: TextInputType.number,
+                    const SizedBox(height: 8),
+                    Row(
+                      children: List.generate(_upcomingDays.length, (i) {
+                        final day = _upcomingDays[i];
+                        final selected = i == _selectedDayOffset;
+                        return Expanded(
+                          child: GestureDetector(
+                            onTap: () =>
+                                setState(() => _selectedDayOffset = i),
+                            child: Container(
+                              height: 64,
+                              margin: EdgeInsets.only(right: i < 4 ? 8 : 0),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppColors.primary
+                                    : AppColors.surface,
+                                borderRadius: BorderRadius.circular(
+                                    AppConstants.radius14),
+                                border: Border.all(
+                                  color: selected
+                                      ? AppColors.primary
+                                      : AppColors.cardBorder,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    _weekdayShort(day),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: selected
+                                          ? Colors.white
+                                          : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${day.day}',
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                      color: selected
+                                          ? Colors.white
+                                          : AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Time',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _times
+                          .map((t) => KhFilterPill(
+                                label: t,
+                                selected: _selectedTime == t,
+                                onTap: () =>
+                                    setState(() => _selectedTime = t),
+                              ))
+                          .toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    KhCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 22,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Home',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  _addressText,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _changeLocation,
+                            child: const Text(
+                              'Change',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    KhCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Visit charge',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Rs $visitFee',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Parts and extra work',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Agreed in chat',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          const Divider(),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Pay after the job',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Cash · Rs $visitFee+',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    KhActionButton.primary(
+                      label: 'Confirm booking',
+                      icon: Icons.check_rounded,
+                      isLoading: _isSubmitting,
+                      onPressed: _submitBooking,
                     ),
                   ],
                 ),
-              ],
-
-              const SizedBox(height: AppConstants.spaceXL),
-
-              // Submit Button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _isLoading ? null : _submitRequest,
-                  icon: _isLoading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child:
-                              CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send_rounded),
-                  label: Text(
-                    _isLoading ? 'Sending...' : 'Send Service Request',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppConstants.radiusM),
-                    ),
-                  ),
-                ),
               ),
-              const SizedBox(height: AppConstants.spaceL),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
-
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary,
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle:
-          const TextStyle(color: AppColors.textMuted, fontSize: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusS),
-        borderSide: const BorderSide(color: AppColors.cardBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusS),
-        borderSide: const BorderSide(color: AppColors.cardBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppConstants.radiusS),
-        borderSide:
-            const BorderSide(color: AppColors.primary, width: 1.5),
-      ),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    );
-  }
 }
 
-class _PricingTypeCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
+class _MediaSlot extends StatelessWidget {
   final IconData icon;
-  final bool isSelected;
+  final String label;
+  final bool filled;
   final VoidCallback onTap;
 
-  const _PricingTypeCard({
-    required this.title,
-    required this.subtitle,
+  const _MediaSlot({
     required this.icon,
-    required this.isSelected,
+    required this.label,
+    this.filled = false,
     required this.onTap,
   });
 
@@ -558,42 +553,29 @@ class _PricingTypeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(12),
+      child: Container(
+        width: 76,
+        height: 76,
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary.withAlpha(15)
-              : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppConstants.radiusM),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.cardBorder,
-            width: isSelected ? 1.5 : 1,
-          ),
+          color: filled ? AppColors.primaryTint : AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon,
-                color: isSelected
-                    ? AppColors.primary
-                    : AppColors.textSecondary,
-                size: 22),
-            const SizedBox(height: 6),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: isSelected
-                    ? AppColors.primary
-                    : AppColors.textPrimary,
-              ),
+            Icon(
+              icon,
+              size: 22,
+              color: filled ? AppColors.primary : AppColors.textSecondary,
             ),
+            const SizedBox(height: 4),
             Text(
-              subtitle,
-              style: const TextStyle(
-                  fontSize: 11, color: AppColors.textSecondary),
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: filled ? AppColors.primaryDark : AppColors.textSecondary,
+              ),
             ),
           ],
         ),
