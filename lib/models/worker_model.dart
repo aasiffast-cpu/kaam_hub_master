@@ -48,6 +48,7 @@ class WorkerModel {
   final String? rejectionReason;
 
   // Sensitive Verification Documents (Restricted to Worker & Admin only)
+  final String? cnicNumber;
   final String? cnicFrontUrl;
   final String? cnicBackUrl;
   final String? policeClearanceUrl;
@@ -75,6 +76,7 @@ class WorkerModel {
     this.isAvailable = true,
     this.verificationStatus = WorkerVerificationStatus.pending,
     this.rejectionReason,
+    this.cnicNumber,
     this.cnicFrontUrl,
     this.cnicBackUrl,
     this.policeClearanceUrl,
@@ -113,6 +115,7 @@ class WorkerModel {
         map['verificationStatus'] as String?,
       ),
       rejectionReason: map['rejectionReason'] as String?,
+      cnicNumber: map['cnicNumber'] as String?,
       cnicFrontUrl: map['cnicFrontUrl'] as String?,
       cnicBackUrl: map['cnicBackUrl'] as String?,
       policeClearanceUrl: map['policeClearanceUrl'] as String?,
@@ -144,6 +147,7 @@ class WorkerModel {
       'isAvailable': isAvailable,
       'verificationStatus': verificationStatus.toJson(),
       'rejectionReason': rejectionReason,
+      'cnicNumber': cnicNumber,
       'cnicFrontUrl': cnicFrontUrl,
       'cnicBackUrl': cnicBackUrl,
       'policeClearanceUrl': policeClearanceUrl,
@@ -169,6 +173,7 @@ class WorkerModel {
     bool? isAvailable,
     WorkerVerificationStatus? verificationStatus,
     String? rejectionReason,
+    String? cnicNumber,
     String? cnicFrontUrl,
     String? cnicBackUrl,
     String? policeClearanceUrl,
@@ -193,6 +198,7 @@ class WorkerModel {
       isAvailable: isAvailable ?? this.isAvailable,
       verificationStatus: verificationStatus ?? this.verificationStatus,
       rejectionReason: rejectionReason ?? this.rejectionReason,
+      cnicNumber: cnicNumber ?? this.cnicNumber,
       cnicFrontUrl: cnicFrontUrl ?? this.cnicFrontUrl,
       cnicBackUrl: cnicBackUrl ?? this.cnicBackUrl,
       policeClearanceUrl: policeClearanceUrl ?? this.policeClearanceUrl,

@@ -5,6 +5,7 @@ import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/kaamhub_ui.dart';
+import '../../core/widgets/live_notification_bell.dart';
 import '../../models/service_request_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
@@ -99,7 +100,9 @@ class _ServiceProviderDashboardScreenState
                 _currentTabIndex = 2;
               }),
             ),
-            const _WorkerEarningsTab(),
+            _WorkerEarningsTab(
+              workerId: _worker?.id ?? widget.authNotifier?.currentUser?.uid,
+            ),
             ChatListScreen(authNotifier: widget.authNotifier, embedded: true),
             ProfileScreen(
               authNotifier: widget.authNotifier ?? AuthNotifier(),
@@ -211,11 +214,8 @@ class _WorkerHomeTab extends StatelessWidget {
                   ],
                 ),
               ),
-              KhIconBoxButton(
-                icon: Icons.notifications_none_rounded,
-                showDot: true,
-                onTap: () =>
-                    Navigator.pushNamed(context, AppRoutes.notifications),
+              LiveNotificationBell(
+                userId: authNotifier?.currentUser?.uid,
               ),
             ],
           ),
@@ -671,9 +671,10 @@ class _WorkerJobsTabState extends State<_WorkerJobsTab> {
 // Screen 29: Worker Earnings Tab
 // ---------------------------------------------------------------------------
 class _WorkerEarningsTab extends StatelessWidget {
-  const _WorkerEarningsTab();
+  final String? workerId;
+  const _WorkerEarningsTab({this.workerId});
 
-  static const _days = [
+  static const _fallbackDays = [
     _DayBar('Sun', 41, null, false),
     _DayBar('Mon', 82, null, false),
     _DayBar('Tue', 61, null, false),
@@ -683,8 +684,165 @@ class _WorkerEarningsTab extends StatelessWidget {
     _DayBar('Sat', 109, 'Rs 3,200', true),
   ];
 
+  String _formatRs(double amount) {
+    final rounded = amount.round();
+    final str = rounded.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      final posFromEnd = str.length - i;
+      buf.write(str[i]);
+      if (posFromEnd > 1 && posFromEnd % 3 == 1) {
+        buf.write(',');
+      }
+    }
+    return 'Rs ${buf.toString()}';
+  }
+
+  List<_DayBar> _buildLiveBars(List<ServiceRequestModel> completed) {
+    final now = DateTime.now();
+    final totals = List<double>.filled(7, 0);
+    const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final labels = <String>[];
+    for (int i = 6; i >= 0; i--) {
+      final day = now.subtract(Duration(days: i));
+      labels.add(weekdayNames[day.weekday - 1]);
+    }
+    for (final req in completed) {
+      final diffDays = DateTime(now.year, now.month, now.day)
+          .difference(
+            DateTime(req.updatedAt.year, req.updatedAt.month, req.updatedAt.day),
+          )
+          .inDays;
+      if (diffDays >= 0 && diffDays < 7) {
+        final idx = 6 - diffDays;
+        totals[idx] += req.quotedAmount ?? req.budgetMin ?? 0;
+      }
+    }
+    final maxVal = totals.fold<double>(0, (m, v) => v > m ? v : m);
+    return List.generate(7, (idx) {
+      final value = totals[idx];
+      final ratio = maxVal > 0 ? value / maxVal : 0.0;
+      final height = value > 0 ? (24.0 + ratio * 85.0) : 12.0;
+      final peak = (value > 0 && value == maxVal) || idx == 6 && value > 0
+          ? _formatRs(value)
+          : null;
+      return _DayBar(labels[idx], height, peak, idx == 6);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasLive = Firebase.apps.isNotEmpty &&
+        workerId != null &&
+        workerId!.isNotEmpty;
+
+    if (!hasLive) {
+      return _buildContent(
+        totalText: 'Rs 14,500',
+        subtitleText: '13 jobs completed · preview summary',
+        dateRangeText: 'Last 7 days',
+        days: _fallbackDays,
+        payouts: const [
+          _PayoutRow(
+            title: 'Wiring repair · Ahmed Khan',
+            time: 'Today, 4:50 PM',
+            amount: 'Rs 850',
+          ),
+          SizedBox(height: 14),
+          _PayoutRow(
+            title: 'Fan installation · Sana R.',
+            time: 'Today, 1:10 PM',
+            amount: 'Rs 1,100',
+          ),
+          SizedBox(height: 14),
+          _PayoutRow(
+            title: 'Socket repair · Kamran A.',
+            time: 'Today, 10:05 AM',
+            amount: 'Rs 1,250',
+          ),
+        ],
+      );
+    }
+
+    return StreamBuilder<List<ServiceRequestModel>>(
+      stream: FirestoreRequestService().requestsForWorkerStream(workerId!),
+      builder: (context, snapshot) {
+        final all = snapshot.data ?? const [];
+        final completed = all
+            .where((r) =>
+                r.workerId == workerId &&
+                r.status == ServiceRequestStatus.completed)
+            .toList();
+
+        if (completed.isEmpty) {
+          return _buildContent(
+            totalText: 'Rs 14,500',
+            subtitleText: 'No completed live jobs yet · preview summary',
+            dateRangeText: 'Last 7 days',
+            days: _fallbackDays,
+            payouts: const [
+              _PayoutRow(
+                title: 'Wiring repair · Ahmed Khan',
+                time: 'Preview record',
+                amount: 'Rs 850',
+              ),
+              SizedBox(height: 14),
+              _PayoutRow(
+                title: 'Fan installation · Sana R.',
+                time: 'Preview record',
+                amount: 'Rs 1,100',
+              ),
+            ],
+          );
+        }
+
+        final now = DateTime.now();
+        final weekCompleted = completed.where((r) {
+          return now.difference(r.updatedAt).inDays < 7;
+        }).toList();
+        final weeklyTotal = weekCompleted.fold<double>(
+          0,
+          (sum, r) => sum + (r.quotedAmount ?? r.budgetMin ?? 0),
+        );
+        final allTimeTotal = completed.fold<double>(
+          0,
+          (sum, r) => sum + (r.quotedAmount ?? r.budgetMin ?? 0),
+        );
+        final liveDays = _buildLiveBars(completed);
+        final recent = completed.take(5).toList();
+        final payoutWidgets = <Widget>[];
+        for (int i = 0; i < recent.length; i++) {
+          final r = recent[i];
+          if (i > 0) payoutWidgets.add(const SizedBox(height: 14));
+          payoutWidgets.add(
+            _PayoutRow(
+              title: '${r.serviceCategory} · ${r.customerName}',
+              time:
+                  '${r.updatedAt.day}/${r.updatedAt.month}/${r.updatedAt.year}',
+              amount: _formatRs(r.quotedAmount ?? r.budgetMin ?? 0),
+            ),
+          );
+        }
+
+        return _buildContent(
+          totalText: _formatRs(weeklyTotal),
+          subtitleText:
+              '${completed.length} completed · Total ${_formatRs(allTimeTotal)}',
+          dateRangeText: 'Last 7 days (live)',
+          days: liveDays,
+          payouts: payoutWidgets,
+        );
+      },
+    );
+  }
+
+  Widget _buildContent({
+    required String totalText,
+    required String subtitleText,
+    required String dateRangeText,
+    required List<_DayBar> days,
+    required List<Widget> payouts,
+  }) {
     return Column(
       children: [
         const KhHeader(title: 'Earnings', showBack: false),
@@ -701,10 +859,10 @@ class _WorkerEarningsTab extends StatelessWidget {
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(AppConstants.radius20),
                   ),
-                  child: const Column(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'This week',
                         style: TextStyle(
                           fontSize: 13,
@@ -712,31 +870,33 @@ class _WorkerEarningsTab extends StatelessWidget {
                           color: AppColors.splashSubtleLight,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        'Rs 14,500',
-                        style: TextStyle(
+                        totalText,
+                        style: const TextStyle(
                           fontSize: 34,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
                           height: 1.1,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.trending_up_rounded,
                             size: 16,
                             color: AppColors.splashSubtleLight,
                           ),
-                          SizedBox(width: 6),
-                          Text(
-                            '13 jobs completed · cash collected',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.splashSubtleLight,
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              subtitleText,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.splashSubtleLight,
+                              ),
                             ),
                           ),
                         ],
@@ -751,10 +911,10 @@ class _WorkerEarningsTab extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     children: [
-                      const Row(
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
+                          const Text(
                             'Daily earnings',
                             style: TextStyle(
                               fontSize: 16,
@@ -763,8 +923,8 @@ class _WorkerEarningsTab extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '13 to 19 Dec',
-                            style: TextStyle(
+                            dateRangeText,
+                            style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: AppColors.textSecondary,
@@ -777,7 +937,7 @@ class _WorkerEarningsTab extends StatelessWidget {
                         height: 170,
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
-                          children: _days.map((d) {
+                          children: days.map((d) {
                             return Expanded(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -833,29 +993,9 @@ class _WorkerEarningsTab extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 // Recent payouts card
-                const KhCard(
-                  padding: EdgeInsets.all(14),
-                  child: Column(
-                    children: [
-                      _PayoutRow(
-                        title: 'Wiring repair · Ahmed Khan',
-                        time: 'Today, 4:50 PM',
-                        amount: 'Rs 850',
-                      ),
-                      SizedBox(height: 14),
-                      _PayoutRow(
-                        title: 'Fan installation · Sana R.',
-                        time: 'Today, 1:10 PM',
-                        amount: 'Rs 1,100',
-                      ),
-                      SizedBox(height: 14),
-                      _PayoutRow(
-                        title: 'Socket repair · Kamran A.',
-                        time: 'Today, 10:05 AM',
-                        amount: 'Rs 1,250',
-                      ),
-                    ],
-                  ),
+                KhCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(children: payouts),
                 ),
                 const SizedBox(height: 12),
 

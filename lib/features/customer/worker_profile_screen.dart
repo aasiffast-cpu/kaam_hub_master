@@ -7,6 +7,7 @@ import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/review_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/favorite_workers_service.dart';
 import '../../services/firestore_review_service.dart';
 import '../../services/firestore_worker_service.dart';
 import '../../services/mock_support_services.dart';
@@ -33,10 +34,12 @@ class WorkerProfileScreen extends StatefulWidget {
 class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
   final MockWorkerService _mockWorkerService = MockWorkerService();
   final MockReviewService _mockReviewService = MockReviewService();
+  final FavoriteWorkersService _favoritesService = FavoriteWorkersService();
 
   WorkerModel? _worker;
   List<ReviewModel> _reviews = [];
   bool _isLoading = true;
+  bool _isFavorite = false;
 
   @override
   void initState() {
@@ -62,9 +65,45 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       setState(() {
         _worker = worker;
         _reviews = reviews;
+        _isFavorite =
+            worker != null && _favoritesService.isFavorite(worker.id);
         _isLoading = false;
       });
     }
+
+    if (worker != null) {
+      _loadFavoriteState(worker.id);
+    }
+  }
+
+  Future<void> _loadFavoriteState(String workerId) async {
+    try {
+      await _favoritesService.ensureLoaded();
+      if (mounted) {
+        setState(() => _isFavorite = _favoritesService.isFavorite(workerId));
+      }
+    } catch (_) {
+      // Non-fatal if local preferences are unavailable.
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    final worker = _worker;
+    if (worker == null) return;
+    final added = await _favoritesService.toggleFavorite(worker.id);
+    if (!mounted) return;
+    setState(() => _isFavorite = added);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        backgroundColor: added ? AppColors.primary : AppColors.textPrimary,
+        content: Text(
+          added
+              ? '${worker.displayName} saved to Book Again favorites.'
+              : '${worker.displayName} removed from favorites.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -129,7 +168,15 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const KhHeader(title: 'Worker profile'),
+            KhHeader(
+              title: 'Worker profile',
+              trailing: KhIconBoxButton(
+                icon: _isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                onTap: _toggleFavorite,
+              ),
+            ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),

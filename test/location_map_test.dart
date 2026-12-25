@@ -78,7 +78,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
 
       // 1. Verify city choices & controls exist in initial viewport
       expect(find.text('Sahiwal'), findsWidgets);
@@ -88,7 +88,7 @@ void main() {
 
       // 2. Tap Confirm Service Location
       await tester.tap(find.text('Confirm Service Location'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 250));
 
       expect(confirmedPoint, isNotNull);
       expect(confirmedAddress, isNotNull);

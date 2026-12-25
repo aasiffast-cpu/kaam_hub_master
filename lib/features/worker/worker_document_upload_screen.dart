@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -70,7 +71,7 @@ class _WorkerDocumentUploadScreenState
     final user = widget.authNotifier?.currentUser;
     _nameController.text =
         widget.existingWorker?.displayName ?? user?.name ?? 'Muhammad Imran';
-    _cnicController.text = '35201-1234567-1';
+    _cnicController.text = widget.existingWorker?.cnicNumber ?? '';
     if (widget.existingWorker != null &&
         _skills.contains(widget.existingWorker!.serviceCategory)) {
       _selectedSkill = widget.existingWorker!.serviceCategory;
@@ -107,6 +108,9 @@ class _WorkerDocumentUploadScreenState
         }
         if (worker.profileImageUrl.isNotEmpty) {
           _profileImageUrl = worker.profileImageUrl;
+        }
+        if (worker.cnicNumber != null && worker.cnicNumber!.isNotEmpty) {
+          _cnicController.text = worker.cnicNumber!;
         }
         _cnicFrontUrl = worker.cnicFrontUrl;
         _cnicBackUrl = worker.cnicBackUrl;
@@ -167,25 +171,26 @@ class _WorkerDocumentUploadScreenState
                   style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 14),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryTint,
-                      borderRadius: BorderRadius.circular(10),
+                if (kDebugMode)
+                  ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryTint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.verified_rounded, color: AppColors.primary),
                     ),
-                    child: const Icon(Icons.verified_rounded, color: AppColors.primary),
+                    title: const Text(
+                      'Attach Verified Sample Document',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    ),
+                    subtitle: const Text('Debug-only demo attachment', style: TextStyle(fontSize: 12)),
+                    onTap: () {
+                      _setDocumentUrl(docKey, defaultPreset);
+                      Navigator.pop(ctx);
+                    },
                   ),
-                  title: const Text(
-                    'Attach Verified Sample Document',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
-                  subtitle: const Text('Instant demo attachment', style: TextStyle(fontSize: 12)),
-                  onTap: () {
-                    _setDocumentUrl(docKey, defaultPreset);
-                    Navigator.pop(ctx);
-                  },
-                ),
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(10),
@@ -261,6 +266,11 @@ class _WorkerDocumentUploadScreenState
   Future<void> _handleSubmit() async {
     if (_nameController.text.trim().isEmpty) {
       setState(() => _validationError = 'Please enter your full name.');
+      return;
+    }
+    final cnicText = _cnicController.text.trim();
+    if (cnicText.isEmpty) {
+      setState(() => _validationError = 'Please enter your CNIC number.');
       return;
     }
     if (_cnicFrontUrl == null || _cnicFrontUrl!.isEmpty) {
@@ -339,6 +349,7 @@ class _WorkerDocumentUploadScreenState
           experienceYears: 5,
           startingRate: 500,
           verificationStatus: WorkerVerificationStatus.pending,
+          cnicNumber: cnicText,
           cnicFrontUrl: cnicFrontUrl,
           cnicBackUrl: cnicBackUrl,
           policeClearanceUrl: policeClearanceUrl,
@@ -353,11 +364,13 @@ class _WorkerDocumentUploadScreenState
           cnicFrontUrl: cnicFrontUrl,
           cnicBackUrl: cnicBackUrl,
           policeClearanceUrl: policeClearanceUrl,
+          cnicNumber: cnicText,
         );
         submittedWorker = existing.copyWith(
           displayName: _nameController.text.trim(),
           serviceCategory: _selectedSkill,
           profileImageUrl: profileUrl,
+          cnicNumber: cnicText,
           cnicFrontUrl: cnicFrontUrl,
           cnicBackUrl: cnicBackUrl,
           policeClearanceUrl: policeClearanceUrl,

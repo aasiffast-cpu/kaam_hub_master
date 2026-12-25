@@ -65,6 +65,34 @@ class FirestoreReviewService {
     );
 
     await _db.collection(_col).doc(id).set(review.toMap());
+    await _syncWorkerRating(workerId);
     return review;
+  }
+
+  /// Recalculates and updates a worker's `averageRating` and `reviewCount`.
+  Future<void> _syncWorkerRating(String workerId) async {
+    if (workerId.isEmpty) return;
+    try {
+      final snap = await _db
+          .collection(_col)
+          .where('workerId', isEqualTo: workerId)
+          .get();
+      if (snap.docs.isEmpty) return;
+
+      double total = 0;
+      for (final doc in snap.docs) {
+        total += (doc.data()['rating'] as num?)?.toDouble() ?? 0;
+      }
+      final count = snap.docs.length;
+      final avg = double.parse((total / count).toStringAsFixed(2));
+
+      await _db.collection('workers').doc(workerId).set({
+        'averageRating': avg,
+        'reviewCount': count,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // Non-fatal: review itself was already saved (recommended: move to Cloud Function in prod).
+    }
   }
 }

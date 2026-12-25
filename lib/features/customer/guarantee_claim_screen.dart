@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/widgets/kaamhub_ui.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/cloud_media_storage_service.dart';
+import '../../services/firestore_report_service.dart';
 import '../../services/firestore_request_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/mock_request_service.dart';
@@ -81,15 +82,27 @@ class _GuaranteeClaimScreenState extends State<GuaranteeClaimScreen> {
           );
         }
       }
-      await MockReportService().submitReport(
-        reporterId: actorId,
-        reporterName: user?.name ?? 'Customer',
-        reportedUserId: widget.workerName ?? 'worker',
-        reportedUserName: widget.workerName ?? 'Service Worker',
-        reason: _selectedReason,
-        details: finalReason,
-        requestId: widget.requestId,
-      );
+      if (Firebase.apps.isNotEmpty) {
+        await FirestoreReportService().submitReport(
+          reporterId: actorId,
+          reporterName: user?.name ?? 'Customer',
+          reportedUserId: widget.workerName ?? 'worker',
+          reportedUserName: widget.workerName ?? 'Service Worker',
+          reason: _selectedReason,
+          details: finalReason,
+          requestId: widget.requestId,
+        );
+      } else {
+        await MockReportService().submitReport(
+          reporterId: actorId,
+          reporterName: user?.name ?? 'Customer',
+          reportedUserId: widget.workerName ?? 'worker',
+          reportedUserName: widget.workerName ?? 'Service Worker',
+          reason: _selectedReason,
+          details: finalReason,
+          requestId: widget.requestId,
+        );
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

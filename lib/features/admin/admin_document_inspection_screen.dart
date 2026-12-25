@@ -5,6 +5,7 @@ import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/kaamhub_ui.dart';
+import '../../core/widgets/media_zoom_dialog.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_worker_service.dart';
@@ -178,13 +179,10 @@ class _AdminDocumentInspectionScreenState
                           size: 40,
                           onTap: () {
                             if (activeSlot.url != null && activeSlot.url!.isNotEmpty) {
-                              showDialog(
-                                context: context,
-                                builder: (_) => Dialog(
-                                  child: InteractiveViewer(
-                                    child: Image.network(activeSlot.url!),
-                                  ),
-                                ),
+                              showMediaZoomDialog(
+                                context,
+                                url: activeSlot.url!,
+                                title: activeSlot.label,
                               );
                             }
                           },
@@ -200,16 +198,23 @@ class _AdminDocumentInspectionScreenState
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: activeSlot.url != null && activeSlot.url!.isNotEmpty
-                          ? Center(
-                              child: Transform.scale(
-                                scale: _zoom,
-                                child: RotatedBox(
-                                  quarterTurns: _quarterTurns,
-                                  child: Image.network(
-                                    activeSlot.url!,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, _, _) =>
-                                        _DocPlaceholder(label: activeSlot.label),
+                          ? GestureDetector(
+                              onTap: () => showMediaZoomDialog(
+                                context,
+                                url: activeSlot.url!,
+                                title: activeSlot.label,
+                              ),
+                              child: Center(
+                                child: Transform.scale(
+                                  scale: _zoom,
+                                  child: RotatedBox(
+                                    quarterTurns: _quarterTurns,
+                                    child: SmartMediaImage(
+                                      url: activeSlot.url!,
+                                      fit: BoxFit.contain,
+                                      fallback:
+                                          _DocPlaceholder(label: activeSlot.label),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -319,9 +324,17 @@ class _AdminDocumentInspectionScreenState
                     const SizedBox(height: 12),
                     _KeyValueRow('Phone', _worker.phoneNumber),
                     const SizedBox(height: 8),
-                    const _KeyValueRow('CNIC entered', '35201-1234567-1'),
+                    _KeyValueRow(
+                      'CNIC entered',
+                      (_worker.cnicNumber?.trim().isNotEmpty ?? false)
+                          ? _worker.cnicNumber!.trim()
+                          : 'Not provided',
+                    ),
                     const SizedBox(height: 8),
-                    const _KeyValueRow('Submitted', 'Today, 11:20 AM'),
+                    _KeyValueRow(
+                      'Submitted',
+                      '${_worker.updatedAt.day}/${_worker.updatedAt.month}/${_worker.updatedAt.year}',
+                    ),
                   ],
                 ),
               ),

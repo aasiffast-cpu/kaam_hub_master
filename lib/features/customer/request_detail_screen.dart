@@ -5,6 +5,7 @@ import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/kaamhub_ui.dart';
+import '../../core/widgets/media_zoom_dialog.dart';
 import '../../models/service_request_model.dart';
 import '../../services/auth_notifier.dart';
 import '../../services/firestore_request_service.dart';
@@ -254,6 +255,16 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                         ],
                       ),
                     ),
+                    if (req.photoUrls.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      KhCard(
+                        padding: const EdgeInsets.all(14),
+                        child: BookingPhotosStrip(
+                          photoUrls: req.photoUrls,
+                          title: 'Problem photos',
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     // Live Map Card
                     ClipRRect(

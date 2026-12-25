@@ -77,12 +77,14 @@ class MockWorkerService implements WorkerService {
     required String cnicFrontUrl,
     required String cnicBackUrl,
     required String policeClearanceUrl,
+    String? cnicNumber,
   }) async {
     await Future.delayed(const Duration(milliseconds: 600));
     final existing = _workers[workerId];
     if (existing != null) {
       _workers[workerId] = existing.copyWith(
         profileImageUrl: profileImageUrl,
+        cnicNumber: cnicNumber,
         cnicFrontUrl: cnicFrontUrl,
         cnicBackUrl: cnicBackUrl,
         policeClearanceUrl: policeClearanceUrl,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
@@ -198,6 +199,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             },
           ),
           const SizedBox(height: 16),
+
+          // Live Dual-Cloud Media Backup Health Card (Cloudinary + Firebase Storage)
+          if (Firebase.apps.isNotEmpty) ...[
+            const _MediaBackupHealthCard(),
+            const SizedBox(height: 16),
+          ],
 
           // Charts row: 7-day Bookings + Bookings by city
           LayoutBuilder(
@@ -593,6 +600,105 @@ class _AttentionRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MediaBackupHealthCard extends StatelessWidget {
+  const _MediaBackupHealthCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('media_backups').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return KhCard(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.cloud_off_outlined,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Media backup status unavailable right now.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final docs = snapshot.data?.docs ?? const [];
+        int dualCount = 0;
+        int singleCount = 0;
+        int fallbackCount = 0;
+        for (final doc in docs) {
+          final data = doc.data();
+          final isRedundant = data['isRedundant'] == true;
+          final usedFallback = data['usedFallback'] == true;
+          if (isRedundant) {
+            dualCount++;
+          } else if (usedFallback) {
+            fallbackCount++;
+          } else {
+            singleCount++;
+          }
+        }
+
+        return KhCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(
+                    Icons.cloud_done_outlined,
+                    size: 20,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Media Backup Health (Cloudinary + Firebase)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  KhStatusPill.approved('Dual cloud: $dualCount'),
+                  KhStatusPill.pending('Single cloud: $singleCount'),
+                  KhStatusPill(
+                    label: 'Fallback: $fallbackCount',
+                    backgroundColor: AppColors.surfaceMuted,
+                    textColor: AppColors.textPrimary,
+                  ),
+                  KhStatusPill(
+                    label: 'Total: ${docs.length}',
+                    backgroundColor: AppColors.surfaceMuted,
+                    textColor: AppColors.textPrimary,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

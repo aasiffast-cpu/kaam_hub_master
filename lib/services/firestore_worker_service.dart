@@ -279,15 +279,23 @@ class FirestoreWorkerService implements WorkerService {
     required String cnicFrontUrl,
     required String cnicBackUrl,
     required String policeClearanceUrl,
+    String? cnicNumber,
   }) async {
-    await _db.collection(_col).doc(workerId).set({
+    final payload = <String, dynamic>{
       'profileImageUrl': profileImageUrl,
       'cnicFrontUrl': cnicFrontUrl,
       'cnicBackUrl': cnicBackUrl,
       'policeClearanceUrl': policeClearanceUrl,
       'verificationStatus': 'pending',
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+    if (cnicNumber != null && cnicNumber.trim().isNotEmpty) {
+      payload['cnicNumber'] = cnicNumber.trim();
+    }
+    await _db.collection(_col).doc(workerId).set(
+          payload,
+          SetOptions(merge: true),
+        );
     final doc = await _db.collection(_col).doc(workerId).get();
     final worker = doc.data();
     if (worker != null) {

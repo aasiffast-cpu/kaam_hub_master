@@ -481,8 +481,7 @@ class FirebaseEmailAuthService implements AuthService {
   }) async {
     final emailLower = fbUser.email?.toLowerCase().trim() ?? '';
     final isAdminEmail = emailLower == 'admin@kaamhub.pk' ||
-        emailLower == 'asifhavelilakha@gmail.com' ||
-        emailLower.startsWith('admin@');
+        emailLower == 'asifhavelilakha@gmail.com';
 
     try {
       final doc = await _firestore.collection('users').doc(fbUser.uid).get();

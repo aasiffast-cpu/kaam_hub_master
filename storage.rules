@@ -1,0 +1,56 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.email == 'admin@kaamhub.pk' ||
+        request.auth.token.email == 'asifhavelilakha@gmail.com'
+      );
+    }
+
+    function isValidMediaSize() {
+      return request.resource.size < 25 * 1024 * 1024; // 25 MB max
+    }
+
+    // Worker verification documents (CNIC, selfie, police/skill cert): private to owner & admin.
+    match /workers/{workerId}/{allPaths=**} {
+      allow read: if isAdmin()
+        || (isSignedIn() && (workerId == 'w_' + request.auth.uid || workerId == request.auth.uid));
+      allow write: if isAdmin()
+        || (isSignedIn()
+            && (workerId == 'w_' + request.auth.uid || workerId == request.auth.uid)
+            && isValidMediaSize());
+    }
+
+    // Profile photos: readable by signed-in users, writable only by owner.
+    match /profiles/{userId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidMediaSize();
+    }
+
+    // Service request photos/videos.
+    match /requests/{customerId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == customerId && isValidMediaSize();
+    }
+
+    // Guarantee claim proof.
+    match /claims/{requestId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidMediaSize();
+    }
+
+    // Chat media.
+    match /chats/{conversationId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidMediaSize();
+    }
+  }
+}

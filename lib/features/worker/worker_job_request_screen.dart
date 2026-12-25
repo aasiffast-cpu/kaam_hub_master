@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/kaamhub_ui.dart';
+import '../../core/widgets/media_zoom_dialog.dart';
 import '../../models/service_request_model.dart';
 import '../../services/auth_notifier.dart';
 import 'worker_active_job_screen.dart';
@@ -195,19 +196,25 @@ class WorkerJobRequestScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _MediaSlot(
-                            icon: Icons.photo_outlined,
-                            label: 'Photo',
-                          ),
-                          const SizedBox(width: 10),
-                          _MediaSlot(
-                            icon: Icons.videocam_outlined,
-                            label: 'Video 0:12',
-                          ),
-                        ],
-                      ),
+                      if (request != null && request!.photoUrls.isNotEmpty)
+                        BookingPhotosStrip(
+                          photoUrls: request!.photoUrls,
+                          title: 'Customer attachments',
+                        )
+                      else
+                        Row(
+                          children: [
+                            _MediaSlot(
+                              icon: Icons.photo_outlined,
+                              label: 'Photo',
+                            ),
+                            const SizedBox(width: 10),
+                            _MediaSlot(
+                              icon: Icons.videocam_outlined,
+                              label: 'Video 0:12',
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 12),
                       Row(
                         children: [

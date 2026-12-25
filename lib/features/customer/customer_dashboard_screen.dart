@@ -8,9 +8,11 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/widgets/kaamhub_ui.dart';
+import '../../core/widgets/live_notification_bell.dart';
 import '../../models/service_request_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/favorite_workers_service.dart';
 import '../../services/firestore_request_service.dart';
 import '../../services/firestore_worker_service.dart';
 import '../../services/location_service.dart';
@@ -104,6 +106,7 @@ class _CustomerHomeTab extends StatefulWidget {
 class _CustomerHomeTabState extends State<_CustomerHomeTab> {
   final MockWorkerService _mockWorkerService = MockWorkerService();
   final LocationService _locationService = LocationService();
+  final FavoriteWorkersService _favoritesService = FavoriteWorkersService();
 
   List<WorkerModel> _topWorkers = [];
 
@@ -112,6 +115,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
     super.initState();
     _loadWorkers();
     _locationService.addListener(_onLocationChanged);
+    _favoritesService.addListener(_onLocationChanged);
+    _favoritesService.ensureLoaded();
     if (!_locationService.isAutoDetected) {
       _locationService.autoDetectLocation(requestIfDenied: true);
     }
@@ -120,6 +125,7 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
   @override
   void dispose() {
     _locationService.removeListener(_onLocationChanged);
+    _favoritesService.removeListener(_onLocationChanged);
     super.dispose();
   }
 
@@ -263,11 +269,8 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       ],
                     ),
                   ),
-                  KhIconBoxButton(
-                    icon: Icons.notifications_none_rounded,
-                    showDot: true,
-                    onTap: () =>
-                        Navigator.pushNamed(context, AppRoutes.notifications),
+                  LiveNotificationBell(
+                    userId: widget.authNotifier?.currentUser?.uid,
                   ),
                 ],
               ),
@@ -469,6 +472,89 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 },
               ),
               const SizedBox(height: 12),
+              // Saved Workers / Book Again strip
+              Builder(
+                builder: (context) {
+                  final savedWorkers = _topWorkers
+                      .where((w) => _favoritesService.isFavorite(w.id))
+                      .toList();
+                  if (savedWorkers.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Saved · Book again',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 68,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: savedWorkers.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
+                          itemBuilder: (context, idx) {
+                            final sw = savedWorkers[idx];
+                            return KhCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              onTap: () => Navigator.pushNamed(
+                                context,
+                                AppRoutes.createRequest,
+                                arguments: {
+                                  'category': sw.serviceCategory,
+                                  'worker': sw,
+                                },
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  KhAvatar(
+                                    name: sw.displayName,
+                                    imageUrl: sw.profileImageUrl,
+                                    size: 40,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        sw.displayName,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${sw.serviceCategory} · Book again',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  );
+                },
+              ),
               // Top Rated Near You
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

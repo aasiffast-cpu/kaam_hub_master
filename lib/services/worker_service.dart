@@ -27,6 +27,7 @@ abstract class WorkerService {
     required String cnicFrontUrl,
     required String cnicBackUrl,
     required String policeClearanceUrl,
+    String? cnicNumber,
   });
 
   /// Approves or rejects a worker application (Admin only).

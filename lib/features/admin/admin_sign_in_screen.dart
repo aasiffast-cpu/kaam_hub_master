@@ -18,7 +18,7 @@ class AdminSignInScreen extends StatefulWidget {
 class _AdminSignInScreenState extends State<AdminSignInScreen> {
   final _emailController = TextEditingController(text: 'admin@kaamhub.pk');
   final _passwordController = TextEditingController();
-  final _codeController = TextEditingController(text: '482 913');
+  final _codeController = TextEditingController();
   bool _isLoading = false;
   String? _error;
 
@@ -183,8 +183,8 @@ class _AdminSignInScreenState extends State<AdminSignInScreen> {
                     const SizedBox(height: 14),
                     KhInputBox(
                       controller: _codeController,
-                      label: '6-digit code',
-                      hintText: '482 913',
+                      label: '6-digit code (optional)',
+                      hintText: 'Authenticator code (if MFA enabled)',
                       icon: Icons.verified_user_outlined,
                       keyboardType: TextInputType.number,
                     ),
