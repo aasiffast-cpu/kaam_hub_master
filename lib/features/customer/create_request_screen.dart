@@ -56,33 +56,19 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       'Switch or socket',
       'Other',
     ],
-    'Plumber': [
-      'Tap leak repair',
-      'Drain block',
-      'Geyser service',
-      'Other',
-    ],
-    'AC repair': [
-      'AC gas refill',
-      'General service',
-      'Cooling issue',
-      'Other',
-    ],
+    'Plumber': ['Tap leak repair', 'Drain block', 'Geyser service', 'Other'],
+    'AC repair': ['AC gas refill', 'General service', 'Cooling issue', 'Other'],
   };
 
   List<String> get _subtasks =>
       _subtasksByCategory[_selectedCategory] ??
-      [
-        '$_selectedCategory repair',
-        'Installation',
-        'Inspection',
-        'Other',
-      ];
+      ['$_selectedCategory repair', 'Installation', 'Inspection', 'Other'];
 
   @override
   void initState() {
     super.initState();
-    _selectedCategory = widget.worker?.serviceCategory ??
+    _selectedCategory =
+        widget.worker?.serviceCategory ??
         widget.preselectedCategory ??
         'Electrician';
     _selectedSubtask = _subtasks.first;
@@ -97,10 +83,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     super.dispose();
   }
 
-  List<DateTime> get _upcomingDays => List.generate(
-        5,
-        (i) => DateTime.now().add(Duration(days: i)),
-      );
+  List<DateTime> get _upcomingDays =>
+      List.generate(5, (i) => DateTime.now().add(Duration(days: i)));
 
   String _weekdayShort(DateTime d) {
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -142,6 +126,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           budgetMin: visitFee,
           budgetMax: visitFee * 2,
           isQuoteBased: false,
+          workerId: widget.worker?.id,
+          workerName: widget.worker?.displayName,
         );
         requestId = req.id;
       } else {
@@ -193,10 +179,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            KhHeader(
-              title: 'Book a service',
-              subtitle: workerLabel,
-            ),
+            KhHeader(title: 'Book a service', subtitle: workerLabel),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
@@ -216,20 +199,21 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: _subtasks
-                          .map((task) => KhFilterPill(
-                                label: task,
-                                selected: _selectedSubtask == task,
-                                onTap: () =>
-                                    setState(() => _selectedSubtask = task),
-                              ))
+                          .map(
+                            (task) => KhFilterPill(
+                              label: task,
+                              selected: _selectedSubtask == task,
+                              onTap: () =>
+                                  setState(() => _selectedSubtask = task),
+                            ),
+                          )
                           .toList(),
                     ),
                     const SizedBox(height: 14),
                     KhInputBox(
                       controller: _descController,
                       label: 'Describe the problem',
-                      hintText:
-                          'e.g. Bedroom sockets keep tripping the breaker since last night.',
+                      hintText: 'e.g. Bedroom sockets keep tripping the breaker since last night.',
                       maxLines: 3,
                     ),
                     const SizedBox(height: 14),
@@ -288,8 +272,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                             child: const Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.add_rounded,
-                                    color: AppColors.primary, size: 22),
+                                Icon(
+                                  Icons.add_rounded,
+                                  color: AppColors.primary,
+                                  size: 22,
+                                ),
                                 SizedBox(height: 2),
                                 Text(
                                   'Add',
@@ -321,8 +308,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                         final selected = i == _selectedDayOffset;
                         return Expanded(
                           child: GestureDetector(
-                            onTap: () =>
-                                setState(() => _selectedDayOffset = i),
+                            onTap: () => setState(() => _selectedDayOffset = i),
                             child: Container(
                               height: 64,
                               margin: EdgeInsets.only(right: i < 4 ? 8 : 0),
@@ -331,7 +317,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                                     ? AppColors.primary
                                     : AppColors.surface,
                                 borderRadius: BorderRadius.circular(
-                                    AppConstants.radius14),
+                                  AppConstants.radius14,
+                                ),
                                 border: Border.all(
                                   color: selected
                                       ? AppColors.primary
@@ -383,12 +370,13 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: _times
-                          .map((t) => KhFilterPill(
-                                label: t,
-                                selected: _selectedTime == t,
-                                onTap: () =>
-                                    setState(() => _selectedTime = t),
-                              ))
+                          .map(
+                            (t) => KhFilterPill(
+                              label: t,
+                              selected: _selectedTime == t,
+                              onTap: () => setState(() => _selectedTime = t),
+                            ),
+                          )
                           .toList(),
                     ),
                     const SizedBox(height: 14),

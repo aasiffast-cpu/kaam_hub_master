@@ -76,9 +76,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       stream: FirestoreNotificationService()
                           .notificationsStream(_userId),
                       builder: (context, snap) {
-                        final list = (snap.data != null && snap.data!.isNotEmpty)
-                            ? snap.data!
-                            : _fallback;
+                        final list = snap.data ?? const <NotificationModel>[];
                         return _buildList(list);
                       },
                     )
@@ -93,10 +91,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget _buildList(List<NotificationModel> list) {
     final now = DateTime.now();
     final today = list
-        .where((n) =>
-            n.createdAt.year == now.year &&
-            n.createdAt.month == now.month &&
-            n.createdAt.day == now.day)
+        .where(
+          (n) =>
+              n.createdAt.year == now.year &&
+              n.createdAt.month == now.month &&
+              n.createdAt.day == now.day,
+        )
         .toList();
     final earlier = list.where((n) => !today.contains(n)).toList();
 
@@ -122,17 +122,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          ...today.map((n) => _NotifCard(
-                notification: n,
-                onTap: () async {
-                  if (Firebase.apps.isNotEmpty) {
-                    await FirestoreNotificationService().markRead(n.id);
-                  } else {
-                    await _mockNotifs.markRead(n.id);
-                    await _loadFallback();
-                  }
-                },
-              )),
+          ...today.map(
+            (n) => _NotifCard(
+              notification: n,
+              onTap: () async {
+                if (Firebase.apps.isNotEmpty) {
+                  await FirestoreNotificationService().markRead(n.id);
+                } else {
+                  await _mockNotifs.markRead(n.id);
+                  await _loadFallback();
+                }
+              },
+            ),
+          ),
           const SizedBox(height: 6),
         ],
         if (earlier.isNotEmpty) ...[
@@ -145,17 +147,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          ...earlier.map((n) => _NotifCard(
-                notification: n,
-                onTap: () async {
-                  if (Firebase.apps.isNotEmpty) {
-                    await FirestoreNotificationService().markRead(n.id);
-                  } else {
-                    await _mockNotifs.markRead(n.id);
-                    await _loadFallback();
-                  }
-                },
-              )),
+          ...earlier.map(
+            (n) => _NotifCard(
+              notification: n,
+              onTap: () async {
+                if (Firebase.apps.isNotEmpty) {
+                  await FirestoreNotificationService().markRead(n.id);
+                } else {
+                  await _mockNotifs.markRead(n.id);
+                  await _loadFallback();
+                }
+              },
+            ),
+          ),
         ],
       ],
     );

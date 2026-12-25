@@ -50,14 +50,78 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   }
 
   static final List<_DemoAccountRow> _fallbackWorkers = [
-    const _DemoAccountRow('Faisal Mehmood', 'AC technician', 'Faisalabad', '4.8', '121', true, 'Aug 2026'),
-    const _DemoAccountRow('Naveed Anwar', 'Mason', 'Multan', '4.7', '88', true, 'Sep 2026'),
-    const _DemoAccountRow('Ali Raza', 'Plumber', 'Sahiwal', '4.8', '158', true, 'Mar 2026'),
-    const _DemoAccountRow('Waqas Iqbal', 'Electrician', 'Sahiwal', '4.7', '301', true, 'Jan 2026'),
-    const _DemoAccountRow('Bilal Ahmed', 'Carpenter', 'Okara', '4.9', '131', true, 'Feb 2026'),
-    const _DemoAccountRow('Usman Tariq', 'AC technician', 'Sahiwal', '4.7', '96', false, 'May 2026'),
-    const _DemoAccountRow('Hamza Shafiq', 'Electrician', 'Sahiwal', '4.8', '143', true, 'Apr 2026'),
-    const _DemoAccountRow('Muhammad Imran', 'Electrician', 'Sahiwal', '4.9', '212', true, 'Dec 2026'),
+    const _DemoAccountRow(
+      'Faisal Mehmood',
+      'AC technician',
+      'Faisalabad',
+      '4.8',
+      '121',
+      true,
+      'Aug 2026',
+    ),
+    const _DemoAccountRow(
+      'Naveed Anwar',
+      'Mason',
+      'Multan',
+      '4.7',
+      '88',
+      true,
+      'Sep 2026',
+    ),
+    const _DemoAccountRow(
+      'Ali Raza',
+      'Plumber',
+      'Sahiwal',
+      '4.8',
+      '158',
+      true,
+      'Mar 2026',
+    ),
+    const _DemoAccountRow(
+      'Waqas Iqbal',
+      'Electrician',
+      'Sahiwal',
+      '4.7',
+      '301',
+      true,
+      'Jan 2026',
+    ),
+    const _DemoAccountRow(
+      'Bilal Ahmed',
+      'Carpenter',
+      'Okara',
+      '4.9',
+      '131',
+      true,
+      'Feb 2026',
+    ),
+    const _DemoAccountRow(
+      'Usman Tariq',
+      'AC technician',
+      'Sahiwal',
+      '4.7',
+      '96',
+      false,
+      'May 2026',
+    ),
+    const _DemoAccountRow(
+      'Hamza Shafiq',
+      'Electrician',
+      'Sahiwal',
+      '4.8',
+      '143',
+      true,
+      'Apr 2026',
+    ),
+    const _DemoAccountRow(
+      'Muhammad Imran',
+      'Electrician',
+      'Sahiwal',
+      '4.9',
+      '212',
+      true,
+      'Dec 2026',
+    ),
   ];
 
   @override
@@ -70,7 +134,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       title: 'Workers and customers',
       subtitle: 'Manage accounts across all five cities',
       authNotifier: widget.authNotifier,
-      onSearchChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+      onSearchChanged: (v) =>
+          setState(() => _searchQuery = v.trim().toLowerCase()),
       child: hasFirebase
           ? StreamBuilder<List<UserModel>>(
               stream: FirestoreUserService().usersStream,
@@ -86,16 +151,26 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
                 final users = snapshot.data ?? [];
                 if (users.isEmpty) {
-                  return _buildFallbackTable();
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No users found in Firestore yet.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                  );
                 }
 
                 final suspendedCount = users.where((u) => !u.isActive).length;
                 final filtered = users.where((u) {
-                  final matchesSearch = _searchQuery.isEmpty ||
+                  final matchesSearch =
+                      _searchQuery.isEmpty ||
                       u.name.toLowerCase().contains(_searchQuery) ||
                       u.phoneNumber.contains(_searchQuery) ||
                       (u.email?.toLowerCase().contains(_searchQuery) ?? false);
-                  final matchesTab = (_selectedTab == 'Workers' &&
+                  final matchesTab =
+                      (_selectedTab == 'Workers' &&
                           u.role == UserRole.worker &&
                           u.isActive) ||
                       (_selectedTab == 'Customers' &&
@@ -126,21 +201,52 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: DataTable(
-                            headingRowColor:
-                                WidgetStateProperty.all(AppColors.background),
+                            headingRowColor: WidgetStateProperty.all(
+                              AppColors.background,
+                            ),
                             columns: const [
-                              DataColumn(label: Text('Name', style: TextStyle(fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Role', style: TextStyle(fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Contact', style: TextStyle(fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Verification', style: TextStyle(fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.w700))),
+                              DataColumn(
+                                label: Text(
+                                  'Name',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              DataColumn(
+                                label: Text(
+                                  'Role',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              DataColumn(
+                                label: Text(
+                                  'Contact',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              DataColumn(
+                                label: Text(
+                                  'Verification',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              DataColumn(
+                                label: Text(
+                                  'Status',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              DataColumn(
+                                label: Text(
+                                  'Action',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
                             ],
                             rows: filtered.map((u) {
                               final contact =
                                   (u.email != null && u.email!.isNotEmpty)
-                                      ? u.email!
-                                      : u.phoneNumber;
+                                  ? u.email!
+                                  : u.phoneNumber;
                               return DataRow(
                                 cells: [
                                   DataCell(
@@ -161,7 +267,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   ),
                                   DataCell(Text(u.role.displayName)),
                                   DataCell(Text(contact)),
-                                  DataCell(Text(u.emailVerified ? 'Verified' : 'Pending')),
+                                  DataCell(
+                                    Text(
+                                      u.emailVerified ? 'Verified' : 'Pending',
+                                    ),
+                                  ),
                                   DataCell(
                                     u.isActive
                                         ? KhStatusPill.approved('Active')
@@ -182,7 +292,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                             tooltip: u.isActive
                                                 ? 'Suspend account'
                                                 : 'Reactivate account',
-                                            onPressed: () => _toggleUserStatus(u),
+                                            onPressed: () =>
+                                                _toggleUserStatus(u),
                                           ),
                                   ),
                                 ],
@@ -226,7 +337,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Widget _buildFallbackTable() {
     final suspendedCount = _fallbackWorkers.where((w) => !w.active).length;
     final rows = _fallbackWorkers.where((w) {
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           w.name.toLowerCase().contains(_searchQuery) ||
           w.city.toLowerCase().contains(_searchQuery);
       if (_selectedTab == 'Suspended') return matchesSearch && !w.active;
@@ -246,13 +358,48 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             child: DataTable(
               headingRowColor: WidgetStateProperty.all(AppColors.background),
               columns: const [
-                DataColumn(label: Text('Name', style: TextStyle(fontWeight: FontWeight.w700))),
-                DataColumn(label: Text('Skill', style: TextStyle(fontWeight: FontWeight.w700))),
-                DataColumn(label: Text('City', style: TextStyle(fontWeight: FontWeight.w700))),
-                DataColumn(label: Text('Rating', style: TextStyle(fontWeight: FontWeight.w700))),
-                DataColumn(label: Text('Jobs', style: TextStyle(fontWeight: FontWeight.w700))),
-                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
-                DataColumn(label: Text('Joined', style: TextStyle(fontWeight: FontWeight.w700))),
+                DataColumn(
+                  label: Text(
+                    'Name',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'Skill',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'City',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'Rating',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'Jobs',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'Status',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                DataColumn(
+                  label: Text(
+                    'Joined',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
                 DataColumn(label: Text('')),
               ],
               rows: rows
@@ -286,7 +433,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         ),
                         DataCell(Text(w.joined)),
                         const DataCell(
-                          Icon(Icons.more_horiz_rounded, color: AppColors.textSecondary),
+                          Icon(
+                            Icons.more_horiz_rounded,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),

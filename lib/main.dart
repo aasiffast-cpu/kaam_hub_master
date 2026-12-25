@@ -34,13 +34,24 @@ void main() async {
     if (firebaseReady) {
       debugPrint('[KaamHub] Firebase initialized successfully.');
       try {
-        await FirebaseAppCheck.instance.activate(
-          androidProvider: AndroidProvider.debug,
-          webProvider: ReCaptchaV3Provider(
-            'AYSUW7TtMQejyM6d4xCqLMMgMY3AtM17W390udeFzpLFa_d7rXvdizZR5MFHHuVCFiyl8EGEHlWUwK19BY7VJVsaTwniZizTepbZfwIV22gS4-1A1Roaw_Wsik5_R3NL0qYk5kG8qAL2t3a0fy7Sjhbgxw',
-          ),
-        );
-        debugPrint('[KaamHub] Firebase App Check activated.');
+        if (kIsWeb) {
+          const siteKey = String.fromEnvironment('RECAPTCHA_V3_SITE_KEY');
+          if (siteKey.isNotEmpty) {
+            await FirebaseAppCheck.instance.activate(
+              webProvider: ReCaptchaV3Provider(siteKey),
+            );
+            debugPrint('[KaamHub] Firebase App Check activated for web.');
+          } else {
+            debugPrint(
+              '[KaamHub] Web App Check skipped; configure RECAPTCHA_V3_SITE_KEY to enable it.',
+            );
+          }
+        } else if (defaultTargetPlatform == TargetPlatform.android) {
+          await FirebaseAppCheck.instance.activate(
+            androidProvider: AndroidProvider.debug,
+          );
+          debugPrint('[KaamHub] Firebase App Check activated for Android.');
+        }
       } catch (e) {
         debugPrint('[KaamHub] App Check note: $e');
       }

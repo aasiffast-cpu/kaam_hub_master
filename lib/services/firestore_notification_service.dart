@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 
 import '../models/notification_model.dart';
 
@@ -23,11 +22,12 @@ class FirestoreNotificationService {
         .where('userId', isEqualTo: userId)
         .snapshots()
         .map((s) {
-      final list =
-          s.docs.map((d) => NotificationModel.fromMap(d.data(), d.id)).toList();
-      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return list;
-    });
+          final list = s.docs
+              .map((d) => NotificationModel.fromMap(d.data(), d.id))
+              .toList();
+          list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return list;
+        });
   }
 
   /// Create and send a new notification.
@@ -38,9 +38,9 @@ class FirestoreNotificationService {
     NotificationType type = NotificationType.general,
     String? requestId,
   }) async {
-    final id = 'notif_${DateTime.now().millisecondsSinceEpoch}';
+    final ref = _db.collection(_col).doc();
     final notif = NotificationModel(
-      id: id,
+      id: ref.id,
       userId: userId,
       title: title,
       body: body,
@@ -48,11 +48,7 @@ class FirestoreNotificationService {
       relatedId: requestId,
       createdAt: DateTime.now(),
     );
-    try {
-      await _db.collection(_col).doc(id).set(notif.toMap());
-    } catch (e) {
-      debugPrint('[FirestoreNotificationService] addNotification error: $e');
-    }
+    await ref.set(notif.toMap());
   }
 
   /// Mark single notification as read.

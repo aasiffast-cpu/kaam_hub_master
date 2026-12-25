@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/routes.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/kaamhub_ui.dart';
+import '../../models/city_location.dart';
+import '../../models/service_request_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/firestore_request_service.dart';
 import '../../services/firestore_worker_service.dart';
 import '../../services/mock_worker_service.dart';
 import 'admin_shell.dart';
@@ -23,33 +28,118 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<WorkerModel> _pendingWorkers = [];
+  List<WorkerModel> _workers = [];
+  List<ServiceRequestModel> _requests = [];
+  StreamSubscription<List<WorkerModel>>? _workersSubscription;
+  StreamSubscription<List<ServiceRequestModel>>? _requestsSubscription;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    if (Firebase.apps.isNotEmpty) {
+      _workersSubscription = FirestoreWorkerService().workersStream.listen(
+        (workers) {
+          if (mounted) {
+            setState(() {
+              _workers = workers;
+              _pendingWorkers = workers
+                  .where((worker) => worker.isPending)
+                  .toList();
+            });
+          }
+        },
+        onError: (Object error) =>
+            debugPrint('[AdminDashboard] Worker stream failed: $error'),
+      );
+      _requestsSubscription = FirestoreRequestService()
+          .allRequestsStream()
+          .listen(
+            (requests) {
+              if (mounted) setState(() => _requests = requests);
+            },
+            onError: (Object error) =>
+                debugPrint('[AdminDashboard] Booking stream failed: $error'),
+          );
+    } else {
+      _loadData();
+    }
   }
 
   Future<void> _loadData() async {
     try {
-      final service = Firebase.apps.isNotEmpty
-          ? FirestoreWorkerService()
-          : MockWorkerService();
-      final pending = await service.getPendingApplications();
+      final pending = await MockWorkerService().getPendingApplications();
       if (mounted) setState(() => _pendingWorkers = pending);
     } catch (_) {}
   }
 
   @override
+  void dispose() {
+    _workersSubscription?.cancel();
+    _requestsSubscription?.cancel();
+    super.dispose();
+  }
+
+  List<MapEntry<DateTime, int>> _lastSevenDays() {
+    final today = DateTime.now();
+    return List.generate(7, (index) {
+      final date = DateTime(
+        today.year,
+        today.month,
+        today.day,
+      ).subtract(Duration(days: 6 - index));
+      final count = _requests
+          .where(
+            (request) =>
+                request.createdAt.year == date.year &&
+                request.createdAt.month == date.month &&
+                request.createdAt.day == date.day,
+          )
+          .length;
+      return MapEntry(date, count);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final pendingDisplayCount =
-        _pendingWorkers.isEmpty ? 12 : _pendingWorkers.length;
+    final hasFirebase = Firebase.apps.isNotEmpty;
+    final pendingDisplayCount = _pendingWorkers.length;
+    final now = DateTime.now();
+    final bookingsToday = hasFirebase
+        ? _requests
+              .where(
+                (request) =>
+                    request.createdAt.year == now.year &&
+                    request.createdAt.month == now.month &&
+                    request.createdAt.day == now.day,
+              )
+              .length
+        : 86;
+    final activeWorkers = hasFirebase
+        ? _workers.where((worker) => worker.isVerified).length
+        : 412;
+    final openClaims = hasFirebase
+        ? _requests
+              .where(
+                (request) => request.status == ServiceRequestStatus.disputed,
+              )
+              .length
+        : 5;
+    final emergencyJobs = _requests
+        .where(
+          (request) =>
+              request.description.toUpperCase().contains('EMERGENCY') &&
+              request.status.isActive,
+        )
+        .toList();
+    final unassignedEmergencyJobs = emergencyJobs
+        .where((request) => request.workerId == null)
+        .length;
 
     return AdminShell(
       activeIndex: 0,
       pendingCount: pendingDisplayCount,
       title: 'Dashboard',
-      subtitle: 'Saturday 19 December 2026',
+      subtitle: 'Live marketplace activity',
       authNotifier: widget.authNotifier,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -60,8 +150,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               final cols = constraints.maxWidth >= 900
                   ? 4
                   : constraints.maxWidth >= 540
-                      ? 2
-                      : 1;
+                  ? 2
+                  : 1;
               final width = (constraints.maxWidth - (16 * (cols - 1))) / cols;
               return Wrap(
                 spacing: 16,
@@ -78,28 +168,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   SizedBox(
                     width: width,
-                    child: const AdminKpiCard(
+                    child: AdminKpiCard(
                       title: 'Bookings today',
-                      value: '86',
-                      note: 'Across 5 cities',
+                      value: '$bookingsToday',
+                      note: 'Live bookings',
                       icon: Icons.calendar_today_outlined,
                     ),
                   ),
                   SizedBox(
                     width: width,
-                    child: const AdminKpiCard(
+                    child: AdminKpiCard(
                       title: 'Active workers',
-                      value: '412',
-                      note: 'Verified and online-capable',
+                      value: '$activeWorkers',
+                      note: 'Approved profiles',
                       icon: Icons.group_outlined,
                     ),
                   ),
                   SizedBox(
                     width: width,
-                    child: const AdminKpiCard(
+                    child: AdminKpiCard(
                       title: 'Open guarantee claims',
-                      value: '5',
-                      note: '2 due within 24 hours',
+                      value: '$openClaims',
+                      note: 'Open disputes',
                       icon: Icons.refresh_rounded,
                     ),
                   ),
@@ -113,13 +203,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 760;
+              final weekData = _lastSevenDays();
+              final maxBookings = weekData.fold<int>(
+                0,
+                (max, day) => day.value > max ? day.value : max,
+              );
 
               final chartCard = KhCard(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Row(
+                    Row(
                       children: [
                         Expanded(
                           child: Text(
@@ -132,7 +227,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           ),
                         ),
                         Text(
-                          '13 to 19 Dec',
+                          '${weekData.first.key.day}/${weekData.first.key.month} – ${weekData.last.key.day}/${weekData.last.key.month}',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -146,22 +241,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       height: 200,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
-                        children: const [
-                          _AdminBar('Sun', 106),
-                          _AdminBar('Mon', 120),
-                          _AdminBar('Tue', 96),
-                          _AdminBar('Wed', 135),
-                          _AdminBar('Thu', 128),
-                          _AdminBar('Fri', 115),
-                          _AdminBar('Sat', 143, peak: '86', bold: true),
-                        ],
+                        children: weekData
+                            .map(
+                              (day) => _AdminBar(
+                                const [
+                                  'Mon',
+                                  'Tue',
+                                  'Wed',
+                                  'Thu',
+                                  'Fri',
+                                  'Sat',
+                                  'Sun',
+                                ][day.key.weekday - 1],
+                                maxBookings == 0
+                                    ? 4
+                                    : 140 * day.value / maxBookings,
+                                peak: '${day.value}',
+                                bold:
+                                    day.value == maxBookings && maxBookings > 0,
+                              ),
+                            )
+                            .toList(),
                       ),
                     ),
                   ],
                 ),
               );
 
-              const cityCard = KhCard(
+              final cityCounts = <String, int>{};
+              for (final request in _requests) {
+                final city = CorridorCities.findById(request.cityId).name;
+                cityCounts.update(
+                  city,
+                  (count) => count + 1,
+                  ifAbsent: () => 1,
+                );
+              }
+              final cityEntries = cityCounts.entries.toList()
+                ..sort((a, b) => b.value.compareTo(a.value));
+              final maxCityBookings = cityEntries.isEmpty
+                  ? 0
+                  : cityEntries.first.value;
+              final cityCard = KhCard(
                 padding: EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,15 +296,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ),
                     SizedBox(height: 16),
-                    _CityShareRow(city: 'Sahiwal', percentLabel: '38%', progress: 0.91),
-                    SizedBox(height: 14),
-                    _CityShareRow(city: 'Lahore', percentLabel: '27%', progress: 0.65),
-                    SizedBox(height: 14),
-                    _CityShareRow(city: 'Faisalabad', percentLabel: '15%', progress: 0.36),
-                    SizedBox(height: 14),
-                    _CityShareRow(city: 'Multan', percentLabel: '12%', progress: 0.29),
-                    SizedBox(height: 14),
-                    _CityShareRow(city: 'Okara', percentLabel: '8%', progress: 0.19),
+                    if (cityEntries.isEmpty)
+                      const Text(
+                        'No bookings yet.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      )
+                    else
+                      ...cityEntries.take(5).map((entry) {
+                        final percentage = _requests.isEmpty
+                            ? 0
+                            : (entry.value / _requests.length * 100).round();
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _CityShareRow(
+                            city: entry.key,
+                            percentLabel: '$percentage%',
+                            progress: maxCityBookings == 0
+                                ? 0
+                                : entry.value / maxCityBookings,
+                          ),
+                        );
+                      }),
                   ],
                 ),
               );
@@ -194,18 +327,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     Expanded(flex: 2, child: chartCard),
                     const SizedBox(width: 16),
-                    const Expanded(flex: 1, child: cityCard),
+                    Expanded(flex: 1, child: cityCard),
                   ],
                 );
               }
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  chartCard,
-                  const SizedBox(height: 16),
-                  cityCard,
-                ],
+                children: [chartCard, const SizedBox(height: 16), cityCard],
               );
             },
           ),
@@ -231,8 +360,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const Divider(height: 1),
                 _AttentionRow(
                   icon: Icons.verified_user_outlined,
-                  title: '$pendingDisplayCount workers waiting for verification',
-                  subtitle: 'Oldest submitted yesterday, 9:05 AM',
+                  title:
+                      '$pendingDisplayCount workers waiting for verification',
+                  subtitle: 'Applications update live',
                   pillLabel: 'Review',
                   onTap: () => Navigator.pushReplacementNamed(
                     context,
@@ -242,8 +372,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const Divider(height: 1),
                 _AttentionRow(
                   icon: Icons.refresh_rounded,
-                  title: '5 guarantee claims open',
-                  subtitle: '2 due within 24 hours',
+                  title: '$openClaims open disputes',
+                  subtitle: 'Updates live from bookings',
                   pillLabel: 'Open',
                   onTap: () => Navigator.pushReplacementNamed(
                     context,
@@ -253,8 +383,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const Divider(height: 1),
                 _AttentionRow(
                   icon: Icons.bolt_rounded,
-                  title: '2 emergency jobs unassigned',
-                  subtitle: 'Faisalabad and Multan',
+                  title: '$unassignedEmergencyJobs emergency jobs unassigned',
+                  subtitle: 'Updates live from bookings',
                   pillLabel: 'Urgent',
                   onTap: () => Navigator.pushReplacementNamed(
                     context,
@@ -303,12 +433,7 @@ class _AdminBar extends StatelessWidget {
   final String? peak;
   final bool bold;
 
-  const _AdminBar(
-    this.label,
-    this.height, {
-    this.peak,
-    this.bold = false,
-  });
+  const _AdminBar(this.label, this.height, {this.peak, this.bold = false});
 
   @override
   Widget build(BuildContext context) {
@@ -460,7 +585,11 @@ class _AttentionRow extends StatelessWidget {
             ),
             KhStatusPill.pending(pillLabel),
             const SizedBox(width: 8),
-            const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textSecondary),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
           ],
         ),
       ),

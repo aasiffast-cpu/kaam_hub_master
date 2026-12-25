@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
@@ -26,7 +28,9 @@ class _AdminVerificationQueueScreenState
   String _selectedFilter = 'Pending';
   String _searchQuery = '';
   List<WorkerModel> _workers = [];
+  StreamSubscription<List<WorkerModel>>? _workersSubscription;
   bool _isLoading = true;
+  String? _loadError;
 
   static final List<WorkerModel> _sampleQueue = [
     WorkerModel(
@@ -133,15 +137,35 @@ class _AdminVerificationQueueScreenState
   @override
   void initState() {
     super.initState();
-    _loadWorkers();
+    if (Firebase.apps.isNotEmpty) {
+      _workersSubscription = FirestoreWorkerService().workersStream.listen(
+        (workers) {
+          if (mounted) {
+            setState(() {
+              _workers = workers;
+              _isLoading = false;
+              _loadError = null;
+            });
+          }
+        },
+        onError: (Object error) {
+          if (mounted) {
+            setState(() {
+              _isLoading = false;
+              _loadError = 'Could not load live applications: $error';
+            });
+          }
+        },
+      );
+    } else {
+      _loadWorkers();
+    }
   }
 
   Future<void> _loadWorkers() async {
     setState(() => _isLoading = true);
     try {
-      final service = Firebase.apps.isNotEmpty
-          ? FirestoreWorkerService()
-          : MockWorkerService();
+      final service = MockWorkerService();
       final pending = await service.getPendingApplications();
       final approved = await service.getApprovedWorkers();
       final merged = [...pending, ...approved];
@@ -149,16 +173,24 @@ class _AdminVerificationQueueScreenState
         setState(() {
           _workers = merged.isNotEmpty ? merged : _sampleQueue;
           _isLoading = false;
+          _loadError = null;
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _workers = _sampleQueue;
           _isLoading = false;
+          _loadError = 'Could not load worker applications: $error';
         });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _workersSubscription?.cancel();
+    super.dispose();
   }
 
   int _docCount(WorkerModel w) {
@@ -177,11 +209,13 @@ class _AdminVerificationQueueScreenState
         .length;
 
     final filtered = _workers.where((w) {
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           w.displayName.toLowerCase().contains(_searchQuery) ||
           w.city.toLowerCase().contains(_searchQuery) ||
           w.serviceCategory.toLowerCase().contains(_searchQuery);
-      final matchesTab = (_selectedFilter == 'Pending' &&
+      final matchesTab =
+          (_selectedFilter == 'Pending' &&
               w.verificationStatus == WorkerVerificationStatus.pending) ||
           (_selectedFilter == 'Approved' &&
               w.verificationStatus == WorkerVerificationStatus.approved) ||
@@ -198,7 +232,8 @@ class _AdminVerificationQueueScreenState
       title: 'Verification queue',
       subtitle: 'Review worker documents before they can take jobs',
       authNotifier: widget.authNotifier,
-      onSearchChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+      onSearchChanged: (v) =>
+          setState(() => _searchQuery = v.trim().toLowerCase()),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -238,7 +273,9 @@ class _AdminVerificationQueueScreenState
                 label: 'All cities',
                 icon: Icons.filter_alt_outlined,
                 selected: false,
-                onTap: _loadWorkers,
+                onTap: Firebase.apps.isNotEmpty
+                    ? () => setState(() {})
+                    : _loadWorkers,
               ),
             ],
           ),
@@ -248,6 +285,16 @@ class _AdminVerificationQueueScreenState
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: CircularProgressIndicator(),
+              ),
+            )
+          else if (_loadError != null)
+            KhCard(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  _loadError!,
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
               ),
             )
           else if (filtered.isEmpty)
@@ -266,21 +313,56 @@ class _AdminVerificationQueueScreenState
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
-                  headingRowColor: WidgetStateProperty.all(AppColors.background),
+                  headingRowColor: WidgetStateProperty.all(
+                    AppColors.background,
+                  ),
                   columns: const [
-                    DataColumn(label: Text('Worker', style: TextStyle(fontWeight: FontWeight.w700))),
-                    DataColumn(label: Text('Skill', style: TextStyle(fontWeight: FontWeight.w700))),
-                    DataColumn(label: Text('City', style: TextStyle(fontWeight: FontWeight.w700))),
-                    DataColumn(label: Text('Documents', style: TextStyle(fontWeight: FontWeight.w700))),
-                    DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
-                    DataColumn(label: Text('', style: TextStyle(fontWeight: FontWeight.w700))),
+                    DataColumn(
+                      label: Text(
+                        'Worker',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'Skill',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'City',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'Documents',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'Status',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        '',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ],
                   rows: filtered.map((w) {
-                    final statusPill = w.verificationStatus == WorkerVerificationStatus.approved
+                    final statusPill =
+                        w.verificationStatus ==
+                            WorkerVerificationStatus.approved
                         ? KhStatusPill.approved('Approved')
-                        : w.verificationStatus == WorkerVerificationStatus.rejected
-                            ? KhStatusPill.rejected('Rejected')
-                            : KhStatusPill.pending('Pending');
+                        : w.verificationStatus ==
+                              WorkerVerificationStatus.rejected
+                        ? KhStatusPill.rejected('Rejected')
+                        : KhStatusPill.pending('Pending');
                     return DataRow(
                       cells: [
                         DataCell(
@@ -330,7 +412,8 @@ class _AdminVerificationQueueScreenState
                               );
                             },
                             child: Text(
-                              w.verificationStatus == WorkerVerificationStatus.pending
+                              w.verificationStatus ==
+                                      WorkerVerificationStatus.pending
                                   ? 'Review'
                                   : 'View',
                               style: const TextStyle(

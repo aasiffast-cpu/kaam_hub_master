@@ -35,9 +35,11 @@ class FirebaseNotificationService {
     if (Firebase.apps.isEmpty) return;
 
     try {
-      // 1. Enable Firebase In-App Messaging automatic collection
-      await _inAppMessaging.setAutomaticDataCollectionEnabled(true);
-      debugPrint('[FirebaseInAppMessaging] Automatic collection enabled.');
+      // Firebase In-App Messaging is not supported by the web plugin.
+      if (!kIsWeb) {
+        await _inAppMessaging.setAutomaticDataCollectionEnabled(true);
+        debugPrint('[FirebaseInAppMessaging] Automatic collection enabled.');
+      }
 
       // 2. Request Push Notification Permission
       final settings = await _fcm.requestPermission(
@@ -125,9 +127,11 @@ class FirebaseNotificationService {
         .where('userId', isEqualTo: userId)
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => NotificationModel.fromMap(d.data(), d.id))
-            .toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => NotificationModel.fromMap(d.data(), d.id))
+              .toList(),
+        );
   }
 
   /// Creates and sends a new notification stored in Firestore for real-time delivery.
@@ -161,10 +165,9 @@ class FirebaseNotificationService {
   Future<void> markRead(String notificationId) async {
     if (Firebase.apps.isEmpty) return;
     try {
-      await _db
-          .collection('notifications')
-          .doc(notificationId)
-          .update({'isRead': true});
+      await _db.collection('notifications').doc(notificationId).update({
+        'isRead': true,
+      });
     } catch (e) {
       debugPrint('[FCM] Mark read failed: $e');
     }

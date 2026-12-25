@@ -59,10 +59,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           _CustomerHomeTab(authNotifier: widget.authNotifier),
           const _CustomerMapTab(),
           _CustomerBookingsTab(authNotifier: widget.authNotifier),
-          ChatListScreen(
-            authNotifier: widget.authNotifier,
-            embedded: true,
-          ),
+          ChatListScreen(authNotifier: widget.authNotifier, embedded: true),
           ProfileScreen(
             authNotifier: widget.authNotifier ?? AuthNotifier(),
             embedded: true,
@@ -76,11 +73,17 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           KhBottomNavItem(icon: Icons.home_outlined, label: loc.navHome),
           KhBottomNavItem(icon: Icons.location_on_outlined, label: loc.navMap),
           KhBottomNavItem(
-              icon: Icons.calendar_today_outlined, label: loc.navBookings),
+            icon: Icons.calendar_today_outlined,
+            label: loc.navBookings,
+          ),
           KhBottomNavItem(
-              icon: Icons.chat_bubble_outline_rounded, label: loc.navChat),
+            icon: Icons.chat_bubble_outline_rounded,
+            label: loc.navChat,
+          ),
           KhBottomNavItem(
-              icon: Icons.person_outline_rounded, label: loc.navProfile),
+            icon: Icons.person_outline_rounded,
+            label: loc.navProfile,
+          ),
         ],
       ),
     );
@@ -166,46 +169,14 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
         : (loc.isUrdu ? 'فرید ٹاؤن، ساہیوال' : 'Farid Town, $cityName');
 
     final categories = [
-      (
-        loc.catElectrician,
-        'Electrician',
-        Icons.bolt_rounded,
-      ),
-      (
-        loc.catPlumber,
-        'Plumber',
-        Icons.water_drop_outlined,
-      ),
-      (
-        loc.catAcRepair,
-        'AC repair',
-        Icons.ac_unit_rounded,
-      ),
-      (
-        loc.catCarpenter,
-        'Carpenter',
-        Icons.carpenter_outlined,
-      ),
-      (
-        loc.catPainter,
-        'Painter',
-        Icons.format_paint_outlined,
-      ),
-      (
-        loc.catCleaning,
-        'Cleaning',
-        Icons.cleaning_services_outlined,
-      ),
-      (
-        loc.catMistri,
-        'Mistri / Mason',
-        Icons.grid_view_rounded,
-      ),
-      (
-        loc.catAppliances,
-        'Appliances',
-        Icons.electrical_services_rounded,
-      ),
+      (loc.catElectrician, 'Electrician', Icons.bolt_rounded),
+      (loc.catPlumber, 'Plumber', Icons.water_drop_outlined),
+      (loc.catAcRepair, 'AC repair', Icons.ac_unit_rounded),
+      (loc.catCarpenter, 'Carpenter', Icons.carpenter_outlined),
+      (loc.catPainter, 'Painter', Icons.format_paint_outlined),
+      (loc.catCleaning, 'Cleaning', Icons.cleaning_services_outlined),
+      (loc.catMistri, 'Mistri / Mason', Icons.grid_view_rounded),
+      (loc.catAppliances, 'Appliances', Icons.electrical_services_rounded),
     ];
 
     return SafeArea(
@@ -306,13 +277,17 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                 radius: AppConstants.radius14,
                 borderWidth: 1.5,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                onTap: () => Navigator.pushNamed(context, AppRoutes.workersList),
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.workersList),
                 child: SizedBox(
                   height: 50,
                   child: Row(
                     children: [
-                      const Icon(Icons.search_rounded,
-                          size: 20, color: AppColors.textSecondary),
+                      const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -323,8 +298,11 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                           ),
                         ),
                       ),
-                      const Icon(Icons.tune_rounded,
-                          size: 20, color: AppColors.primary),
+                      const Icon(
+                        Icons.tune_rounded,
+                        size: 20,
+                        color: AppColors.primary,
+                      ),
                     ],
                   ),
                 ),
@@ -345,8 +323,11 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.bolt_rounded,
-                                  size: 18, color: Colors.white),
+                              const Icon(
+                                Icons.bolt_rounded,
+                                size: 18,
+                                color: Colors.white,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 loc.emergency247,
@@ -385,7 +366,9 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                       borderRadius: BorderRadius.circular(12),
                       child: InkWell(
                         onTap: () => Navigator.pushNamed(
-                            context, AppRoutes.emergencyMode),
+                          context,
+                          AppRoutes.emergencyMode,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           height: 44,
@@ -583,8 +566,11 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                             ),
                             Row(
                               children: [
-                                const Icon(Icons.star_rounded,
-                                    size: 16, color: AppColors.accent),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 16,
+                                  color: AppColors.accent,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${w.averageRating.toStringAsFixed(1)} (${w.reviewCount})',
@@ -661,8 +647,11 @@ class _CustomerHomeTabState extends State<_CustomerHomeTab> {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded,
-                        size: 20, color: AppColors.textSecondary),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                   ],
                 ),
               ),
@@ -757,8 +746,11 @@ class _CustomerMapTabState extends State<_CustomerMapTab> {
       return _workers;
     }
     final exact = _workers
-        .where((w) =>
-            w.serviceCategory.toLowerCase().contains(_selectedChip.toLowerCase()))
+        .where(
+          (w) => w.serviceCategory.toLowerCase().contains(
+            _selectedChip.toLowerCase(),
+          ),
+        )
         .toList();
     return exact.isNotEmpty ? exact : _workers;
   }
@@ -775,10 +767,7 @@ class _CustomerMapTabState extends State<_CustomerMapTab> {
       children: [
         FlutterMap(
           mapController: _mapController,
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: _zoom,
-          ),
+          options: MapOptions(initialCenter: center, initialZoom: _zoom),
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -807,8 +796,9 @@ class _CustomerMapTabState extends State<_CustomerMapTab> {
                       label: isSelected
                           ? '${w.displayName.split(' ').first} · ${w.averageRating.toStringAsFixed(1)}'
                           : 'Rs ${w.startingRate.toStringAsFixed(0)}',
-                      color:
-                          isSelected ? AppColors.emergency : AppColors.primary,
+                      color: isSelected
+                          ? AppColors.emergency
+                          : AppColors.primary,
                       onTap: () => setState(() => _selectedIdx = i),
                     ),
                   );
@@ -842,8 +832,11 @@ class _CustomerMapTabState extends State<_CustomerMapTab> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.search_rounded,
-                            size: 20, color: AppColors.textSecondary),
+                        const Icon(
+                          Icons.search_rounded,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -855,8 +848,11 @@ class _CustomerMapTabState extends State<_CustomerMapTab> {
                             ),
                           ),
                         ),
-                        const Icon(Icons.tune_rounded,
-                            size: 20, color: AppColors.primary),
+                        const Icon(
+                          Icons.tune_rounded,
+                          size: 20,
+                          color: AppColors.primary,
+                        ),
                       ],
                     ),
                   ),
@@ -973,8 +969,11 @@ class _CustomerMapTabState extends State<_CustomerMapTab> {
                             ),
                             Row(
                               children: [
-                                const Icon(Icons.star_rounded,
-                                    size: 14, color: AppColors.accent),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 14,
+                                  color: AppColors.accent,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${activeWorker.averageRating.toStringAsFixed(1)} (${activeWorker.reviewCount})',
@@ -1102,9 +1101,11 @@ class _CustomerBookingsTabState extends State<_CustomerBookingsTab> {
     switch (_filter) {
       case 'Completed':
         return list
-            .where((r) =>
-                r.status == ServiceRequestStatus.completed ||
-                r.status == ServiceRequestStatus.disputed)
+            .where(
+              (r) =>
+                  r.status == ServiceRequestStatus.completed ||
+                  r.status == ServiceRequestStatus.disputed,
+            )
             .toList();
       case 'Cancelled':
         return list
@@ -1143,12 +1144,11 @@ class _CustomerBookingsTabState extends State<_CustomerBookingsTab> {
           Expanded(
             child: Firebase.apps.isNotEmpty
                 ? StreamBuilder<List<ServiceRequestModel>>(
-                    stream: FirestoreRequestService()
-                        .requestsForCustomerStream(uid),
+                    stream: FirestoreRequestService().requestsForCustomerStream(
+                      uid,
+                    ),
                     builder: (context, snap) {
-                      final all = (snap.data != null && snap.data!.isNotEmpty)
-                          ? snap.data!
-                          : _fallbackRequests;
+                      final all = snap.data ?? const <ServiceRequestModel>[];
                       return _buildList(_applyFilter(all));
                     },
                   )
@@ -1167,8 +1167,11 @@ class _CustomerBookingsTabState extends State<_CustomerBookingsTab> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.calendar_today_outlined,
-                  size: 48, color: AppColors.textMuted),
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 48,
+                color: AppColors.textMuted,
+              ),
               const SizedBox(height: 12),
               Text(
                 'No $_filter bookings yet',
@@ -1243,8 +1246,11 @@ class _CustomerBookingsTabState extends State<_CustomerBookingsTab> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(Icons.calendar_today_outlined,
-                                size: 14, color: AppColors.textSecondary),
+                            const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 14,
+                              color: AppColors.textSecondary,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               req.preferredTimeSlot ?? 'Today, 4:00 PM',
@@ -1262,23 +1268,28 @@ class _CustomerBookingsTabState extends State<_CustomerBookingsTab> {
                   isCompleted
                       ? KhStatusPill.approved('Completed')
                       : req.status == ServiceRequestStatus.cancelled
-                          ? KhStatusPill.muted('Cancelled')
-                          : KhStatusPill.pending(req.status.displayName),
+                      ? KhStatusPill.muted('Cancelled')
+                      : KhStatusPill.pending(req.status.displayName),
                 ],
               ),
               if (isCompleted) ...[
                 const SizedBox(height: 10),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primaryTint,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.verified_user_outlined,
-                          size: 16, color: AppColors.primary),
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
                       SizedBox(width: 6),
                       Text(
                         'Guarantee active · 5 days left',
@@ -1351,8 +1362,8 @@ class _CustomerBookingsTabState extends State<_CustomerBookingsTab> {
                           context,
                           authNotifier: widget.authNotifier,
                           customerId: req.customerId,
-                          workerId: (req.workerId != null &&
-                                  req.workerId!.isNotEmpty)
+                          workerId:
+                              (req.workerId != null && req.workerId!.isNotEmpty)
                               ? req.workerId!
                               : 'worker_${req.id}',
                           requestId: req.id,

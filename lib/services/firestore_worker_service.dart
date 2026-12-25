@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/notification_model.dart';
 import '../models/worker_model.dart';
+import 'firestore_notification_service.dart';
 import 'worker_service.dart';
 
 /// Real Firestore implementation of [WorkerService].
@@ -13,7 +15,9 @@ class FirestoreWorkerService implements WorkerService {
       FirestoreWorkerService._internal();
   factory FirestoreWorkerService() => _instance;
   FirestoreWorkerService._internal() {
-    _ensureInitialSeed();
+    if (const bool.fromEnvironment('SEED_DEMO_WORKERS')) {
+      _ensureInitialSeed();
+    }
   }
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -24,7 +28,9 @@ class FirestoreWorkerService implements WorkerService {
     try {
       final snap = await _db.collection(_col).limit(1).get();
       if (snap.docs.isEmpty) {
-        debugPrint('[FirestoreWorkerService] Seeding initial verified workers into Cloud Firestore...');
+        debugPrint(
+          '[FirestoreWorkerService] Seeding initial verified workers into Cloud Firestore...',
+        );
         final seedWorkers = _initialSeedWorkers();
         final batch = _db.batch();
         for (final w in seedWorkers) {
@@ -45,14 +51,13 @@ class FirestoreWorkerService implements WorkerService {
         userId: 'worker_demo_001',
         displayName: 'Muhammad Usman',
         phoneNumber: '+92 333 1112233',
-        profileImageUrl:
-            'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?w=400',
+        profileImageUrl: 'https://images.unsplash.com/photo-1540569014015-19a7be504e3a?w=400',
         serviceCategory: 'Plumber',
         subCategories: [
           'Tap Repair',
           'Water Tank',
           'Geyser Installation',
-          'Drainage'
+          'Drainage',
         ],
         city: 'Sahiwal',
         serviceAreas: ['Farid Town', 'High Street', 'Scheme No. 3'],
@@ -71,14 +76,13 @@ class FirestoreWorkerService implements WorkerService {
         userId: 'worker_demo_002',
         displayName: 'Tariq Mehmood',
         phoneNumber: '+92 345 4445566',
-        profileImageUrl:
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
+        profileImageUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
         serviceCategory: 'Electrician',
         subCategories: [
           'Wiring',
           'Switches & Outlets',
           'UPS / Inverter',
-          'Fan Repair'
+          'Fan Repair',
         ],
         city: 'Sahiwal',
         serviceAreas: ['High Street', 'Faisal Hospital Area', 'College Road'],
@@ -97,14 +101,13 @@ class FirestoreWorkerService implements WorkerService {
         userId: 'worker_demo_003',
         displayName: 'Ahmad Raza',
         phoneNumber: '+92 301 5556677',
-        profileImageUrl:
-            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
+        profileImageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
         serviceCategory: 'Mistri / Mason',
         subCategories: [
           'Tile Work',
           'Plastering',
           'Small Wall Repairs',
-          'Roofing'
+          'Roofing',
         ],
         city: 'Lahore',
         serviceAreas: ['Gulberg', 'Model Town', 'DHA Phase 5'],
@@ -123,13 +126,12 @@ class FirestoreWorkerService implements WorkerService {
         userId: 'worker_demo_004',
         displayName: 'Bilal Ahmed',
         phoneNumber: '+92 322 7778899',
-        profileImageUrl:
-            'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400',
+        profileImageUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400',
         serviceCategory: 'Car Washer',
         subCategories: [
           'Home Wash & Polish',
           'Interior Detailing',
-          'Engine Bay Clean'
+          'Engine Bay Clean',
         ],
         city: 'Sahiwal',
         serviceAreas: ['Farid Town', 'Civil Lines', 'Canal Colony'],
@@ -148,14 +150,13 @@ class FirestoreWorkerService implements WorkerService {
         userId: 'worker_demo_005',
         displayName: 'Rashid Khan',
         phoneNumber: '+92 312 8889900',
-        profileImageUrl:
-            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
+        profileImageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
         serviceCategory: 'Mechanic',
         subCategories: [
           'Oil & Filter Change',
           'Battery Replacement',
           'Brake Check',
-          'Engine Tuning'
+          'Engine Tuning',
         ],
         city: 'Sahiwal',
         serviceAreas: ['High Street', 'GT Road', 'Farid Town'],
@@ -176,9 +177,31 @@ class FirestoreWorkerService implements WorkerService {
   Stream<List<WorkerModel>> get workersStream => _db
       .collection(_col)
       .snapshots()
-      .map((snap) => snap.docs
+      .map(
+        (snap) => snap.docs
+            .map((d) => WorkerModel.fromMap(d.data(), id: d.id))
+            .toList(),
+      );
+
+  Stream<List<WorkerModel>> approvedWorkersStream({
+    String? category,
+    String? city,
+  }) {
+    Query<Map<String, dynamic>> query = _db
+        .collection(_col)
+        .where('verificationStatus', isEqualTo: 'approved');
+    if (category != null && category.isNotEmpty) {
+      query = query.where('serviceCategory', isEqualTo: category);
+    }
+    if (city != null && city.isNotEmpty) {
+      query = query.where('city', isEqualTo: city);
+    }
+    return query.snapshots().map(
+      (snap) => snap.docs
           .map((d) => WorkerModel.fromMap(d.data(), id: d.id))
-          .toList());
+          .toList(),
+    );
+  }
 
   @override
   Future<WorkerModel?> getWorkerById(String workerId) async {
@@ -200,7 +223,10 @@ class FirestoreWorkerService implements WorkerService {
           .limit(1)
           .get();
       if (snap.docs.isEmpty) return null;
-      return WorkerModel.fromMap(snap.docs.first.data(), id: snap.docs.first.id);
+      return WorkerModel.fromMap(
+        snap.docs.first.data(),
+        id: snap.docs.first.id,
+      );
     } catch (e) {
       return null;
     }
@@ -262,6 +288,15 @@ class FirestoreWorkerService implements WorkerService {
       'verificationStatus': 'pending',
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+    final doc = await _db.collection(_col).doc(workerId).get();
+    final worker = doc.data();
+    if (worker != null) {
+      await _notifyAdmins(
+        title: 'Worker application updated',
+        body: '${worker['displayName'] ?? 'A worker'} resubmitted documents.',
+        workerId: workerId,
+      );
+    }
   }
 
   @override
@@ -270,18 +305,74 @@ class FirestoreWorkerService implements WorkerService {
     required WorkerVerificationStatus status,
     String? rejectionReason,
   }) async {
+    final workerDoc = await _db.collection(_col).doc(workerId).get();
     final Map<String, dynamic> data = {
       'verificationStatus': status.name,
       'updatedAt': FieldValue.serverTimestamp(),
     };
     if (rejectionReason != null) data['rejectionReason'] = rejectionReason;
     await _db.collection(_col).doc(workerId).update(data);
+    final worker = workerDoc.data();
+    final userId = worker?['userId'] as String?;
+    if (userId != null && userId.isNotEmpty) {
+      try {
+        await FirestoreNotificationService().addNotification(
+          userId: userId,
+          title: status == WorkerVerificationStatus.approved
+              ? 'Application approved'
+              : 'Application update',
+          body: status == WorkerVerificationStatus.approved
+              ? 'Your worker profile is approved and is now visible to customers.'
+              : status == WorkerVerificationStatus.rejected
+              ? 'Your worker application was declined. Please review the feedback and update your documents.'
+              : 'Your worker application status was updated.',
+          type: status == WorkerVerificationStatus.approved
+              ? NotificationType.applicationApproved
+              : NotificationType.applicationRejected,
+          requestId: workerId,
+        );
+      } catch (e) {
+        debugPrint('[FirestoreWorkerService] Worker notification failed: $e');
+      }
+    }
   }
 
   @override
   Future<WorkerModel> registerWorker(WorkerModel worker) async {
     final ref = _db.collection(_col).doc(worker.id);
     await ref.set(worker.toMap(), SetOptions(merge: true));
+    await _notifyAdmins(
+      title: 'New worker application',
+      body:
+          '${worker.displayName} applied as ${worker.serviceCategory} in ${worker.city}.',
+      workerId: worker.id,
+    );
     return worker;
+  }
+
+  Future<void> _notifyAdmins({
+    required String title,
+    required String body,
+    required String workerId,
+  }) async {
+    try {
+      final admins = await _db
+          .collection('users')
+          .where('role', isEqualTo: 'admin')
+          .get();
+      await Future.wait(
+        admins.docs.map((admin) {
+          return FirestoreNotificationService().addNotification(
+            userId: admin.id,
+            title: title,
+            body: body,
+            type: NotificationType.applicationReceived,
+            requestId: workerId,
+          );
+        }),
+      );
+    } catch (e) {
+      debugPrint('[FirestoreWorkerService] Admin notification failed: $e');
+    }
   }
 }

@@ -113,9 +113,18 @@ class _ServiceProviderDashboardScreenState
         onTap: (idx) => setState(() => _currentTabIndex = idx),
         items: const [
           KhBottomNavItem(icon: Icons.home_outlined, label: 'Home'),
-          KhBottomNavItem(icon: Icons.format_list_bulleted_rounded, label: 'Jobs'),
-          KhBottomNavItem(icon: Icons.account_balance_wallet_outlined, label: 'Earnings'),
-          KhBottomNavItem(icon: Icons.chat_bubble_outline_rounded, label: 'Chat'),
+          KhBottomNavItem(
+            icon: Icons.format_list_bulleted_rounded,
+            label: 'Jobs',
+          ),
+          KhBottomNavItem(
+            icon: Icons.account_balance_wallet_outlined,
+            label: 'Earnings',
+          ),
+          KhBottomNavItem(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: 'Chat',
+          ),
           KhBottomNavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
         ],
       ),
@@ -149,10 +158,13 @@ class _WorkerHomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userName = worker?.displayName ?? authNotifier?.currentUser?.name ?? 'Imran';
+    final userName =
+        worker?.displayName ?? authNotifier?.currentUser?.name ?? 'Imran';
     final firstName = userName.split(' ').first;
     final city = worker?.city ?? LocationService().selectedCity.name;
-    final isVerified = worker == null || worker!.verificationStatus == WorkerVerificationStatus.approved;
+    final isVerified =
+        worker == null ||
+        worker!.verificationStatus == WorkerVerificationStatus.approved;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -202,7 +214,8 @@ class _WorkerHomeTab extends StatelessWidget {
               KhIconBoxButton(
                 icon: Icons.notifications_none_rounded,
                 showDot: true,
-                onTap: () => Navigator.pushNamed(context, AppRoutes.notifications),
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.notifications),
               ),
             ],
           ),
@@ -217,7 +230,9 @@ class _WorkerHomeTab extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: isOnline ? AppColors.primaryTint : AppColors.surfaceMuted,
+                    color: isOnline
+                        ? AppColors.primaryTint
+                        : AppColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
@@ -225,7 +240,9 @@ class _WorkerHomeTab extends StatelessWidget {
                       width: 12,
                       height: 12,
                       decoration: BoxDecoration(
-                        color: isOnline ? AppColors.onlineGreen : AppColors.textMuted,
+                        color: isOnline
+                            ? AppColors.onlineGreen
+                            : AppColors.textMuted,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -307,7 +324,9 @@ class _WorkerHomeTab extends StatelessWidget {
           // 3 KPI tiles
           Row(
             children: [
-              const Expanded(child: _WorkerStatTile(value: '3', label: 'Jobs today')),
+              const Expanded(
+                child: _WorkerStatTile(value: '3', label: 'Jobs today'),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: _WorkerStatTile(
@@ -316,7 +335,9 @@ class _WorkerHomeTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(child: _WorkerStatTile(value: '96%', label: 'Accepted')),
+              const Expanded(
+                child: _WorkerStatTile(value: '96%', label: 'Accepted'),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -377,7 +398,11 @@ class _WorkerHomeTab extends StatelessWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.access_time_rounded, size: 13, color: Colors.white),
+                      Icon(
+                        Icons.access_time_rounded,
+                        size: 13,
+                        color: Colors.white,
+                      ),
                       SizedBox(width: 4),
                       Text(
                         '02:30',
@@ -575,15 +600,14 @@ class _WorkerJobsTabState extends State<_WorkerJobsTab> {
   @override
   void initState() {
     super.initState();
-    _loadLiveRequests();
+    if (Firebase.apps.isEmpty) _loadMockRequests();
   }
 
-  Future<void> _loadLiveRequests() async {
-    final workerId = widget.worker?.id ?? widget.authNotifier?.currentUser?.uid ?? '';
+  Future<void> _loadMockRequests() async {
+    final workerId =
+        widget.worker?.id ?? widget.authNotifier?.currentUser?.uid ?? '';
     try {
-      final list = Firebase.apps.isNotEmpty
-          ? await FirestoreRequestService().getRequestsForWorker(workerId)
-          : await MockRequestService().getRequestsForWorker(workerId);
+      final list = await MockRequestService().getRequestsForWorker(workerId);
       if (mounted && list.isNotEmpty) {
         setState(() => _liveRequest = list.first);
       }
@@ -592,11 +616,41 @@ class _WorkerJobsTabState extends State<_WorkerJobsTab> {
 
   @override
   Widget build(BuildContext context) {
+    if (Firebase.apps.isNotEmpty) {
+      final workerId =
+          widget.worker?.id ?? widget.authNotifier?.currentUser?.uid ?? '';
+      return StreamBuilder<List<ServiceRequestModel>>(
+        stream: FirestoreRequestService().requestsForWorkerStream(
+          workerId,
+          serviceCategory: widget.worker?.isVerified == true
+              ? widget.worker!.serviceCategory
+              : null,
+          city: widget.worker?.isVerified == true ? widget.worker!.city : null,
+        ),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Text('Could not load live jobs: ${snapshot.error}'),
+            );
+          }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final requests = snapshot.data ?? const <ServiceRequestModel>[];
+          final request = requests.isEmpty ? null : requests.first;
+          return _buildJobView(request);
+        },
+      );
+    }
+    return _buildJobView(_liveRequest);
+  }
+
+  Widget _buildJobView(ServiceRequestModel? request) {
     if (widget.showActiveJob ||
-        _liveRequest?.status == ServiceRequestStatus.inProgress ||
-        _liveRequest?.status == ServiceRequestStatus.accepted) {
+        request?.status == ServiceRequestStatus.inProgress ||
+        request?.status == ServiceRequestStatus.accepted) {
       return WorkerActiveJobScreen(
-        request: _liveRequest,
+        request: request,
         authNotifier: widget.authNotifier,
         embedded: true,
         onCompleted: widget.onCompleted,
@@ -604,7 +658,7 @@ class _WorkerJobsTabState extends State<_WorkerJobsTab> {
     }
 
     return WorkerJobRequestScreen(
-      request: _liveRequest,
+      request: request,
       authNotifier: widget.authNotifier,
       embedded: true,
       onDecline: widget.onDeclined,
@@ -726,7 +780,9 @@ class _WorkerEarningsTab extends StatelessWidget {
                           children: _days.map((d) {
                             return Expanded(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
