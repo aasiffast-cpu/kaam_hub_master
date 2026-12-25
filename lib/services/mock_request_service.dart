@@ -73,6 +73,7 @@ class MockRequestService {
     double? budgetMin,
     double? budgetMax,
     bool isQuoteBased = true,
+    List<String> photoUrls = const [],
   }) async {
     await Future.delayed(const Duration(milliseconds: 400));
     final id = 'req_${DateTime.now().millisecondsSinceEpoch}';
@@ -90,6 +91,7 @@ class MockRequestService {
       budgetMin: budgetMin,
       budgetMax: budgetMax,
       isQuoteBased: isQuoteBased,
+      photoUrls: photoUrls,
       status: ServiceRequestStatus.requested,
       statusHistory: [
         StatusHistoryEntry(

@@ -8,6 +8,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/cloud_media_storage_service.dart';
 import '../../services/firestore_worker_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/location_service.dart';
@@ -294,6 +295,35 @@ class _WorkerDocumentUploadScreenState
       final workerService =
           _hasFirebase ? FirestoreWorkerService() : MockWorkerService();
 
+      // Upload all 4 verification documents to dual-cloud storage (Cloudinary + Firebase Storage)
+      final storage = CloudMediaStorageService();
+      final uploadedDocs = await Future.wait<String>([
+        storage.uploadWorkerDocument(
+          workerId: workerId,
+          docType: 'profile_selfie',
+          dataUrl: _profileImageUrl!,
+        ),
+        storage.uploadWorkerDocument(
+          workerId: workerId,
+          docType: 'cnic_front',
+          dataUrl: _cnicFrontUrl!,
+        ),
+        storage.uploadWorkerDocument(
+          workerId: workerId,
+          docType: 'cnic_back',
+          dataUrl: _cnicBackUrl!,
+        ),
+        storage.uploadWorkerDocument(
+          workerId: workerId,
+          docType: 'police_clearance',
+          dataUrl: _policeClearanceUrl!,
+        ),
+      ]);
+      final profileUrl = uploadedDocs[0];
+      final cnicFrontUrl = uploadedDocs[1];
+      final cnicBackUrl = uploadedDocs[2];
+      final policeClearanceUrl = uploadedDocs[3];
+
       final existing = await workerService.getWorkerById(workerId);
       WorkerModel submittedWorker;
 
@@ -303,15 +333,15 @@ class _WorkerDocumentUploadScreenState
           userId: user?.uid ?? 'u_worker',
           displayName: _nameController.text.trim(),
           phoneNumber: user?.phoneNumber ?? '+92 300 1234567',
-          profileImageUrl: _profileImageUrl!,
+          profileImageUrl: profileUrl,
           serviceCategory: _selectedSkill,
           city: LocationService().selectedCity.name,
           experienceYears: 5,
           startingRate: 500,
           verificationStatus: WorkerVerificationStatus.pending,
-          cnicFrontUrl: _cnicFrontUrl,
-          cnicBackUrl: _cnicBackUrl,
-          policeClearanceUrl: _policeClearanceUrl,
+          cnicFrontUrl: cnicFrontUrl,
+          cnicBackUrl: cnicBackUrl,
+          policeClearanceUrl: policeClearanceUrl,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );
@@ -319,18 +349,18 @@ class _WorkerDocumentUploadScreenState
       } else {
         await workerService.submitVerificationDocuments(
           workerId: workerId,
-          profileImageUrl: _profileImageUrl!,
-          cnicFrontUrl: _cnicFrontUrl!,
-          cnicBackUrl: _cnicBackUrl!,
-          policeClearanceUrl: _policeClearanceUrl!,
+          profileImageUrl: profileUrl,
+          cnicFrontUrl: cnicFrontUrl,
+          cnicBackUrl: cnicBackUrl,
+          policeClearanceUrl: policeClearanceUrl,
         );
         submittedWorker = existing.copyWith(
           displayName: _nameController.text.trim(),
           serviceCategory: _selectedSkill,
-          profileImageUrl: _profileImageUrl,
-          cnicFrontUrl: _cnicFrontUrl,
-          cnicBackUrl: _cnicBackUrl,
-          policeClearanceUrl: _policeClearanceUrl,
+          profileImageUrl: profileUrl,
+          cnicFrontUrl: cnicFrontUrl,
+          cnicBackUrl: cnicBackUrl,
+          policeClearanceUrl: policeClearanceUrl,
           verificationStatus: WorkerVerificationStatus.pending,
         );
       }

@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/message_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/cloud_media_storage_service.dart';
 import '../../services/firebase_chat_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/mock_chat_service.dart';
@@ -206,14 +207,22 @@ class _ChatScreenState extends State<ChatScreen> {
       title: isVideo ? 'Share Video' : 'Share Photo',
       onImageSelected: (url) async {
         try {
+          final msgId = 'msg_${DateTime.now().millisecondsSinceEpoch}';
+          final uploadedUrl = await CloudMediaStorageService().uploadChatMedia(
+            conversationId: widget.conversationId,
+            messageId: msgId,
+            mediaDataUrl: url,
+            senderId: _currentUserId,
+            isVideo: isVideo,
+          );
           final msg = MessageModel(
-            id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+            id: msgId,
             conversationId: widget.conversationId,
             senderId: _currentUserId,
             senderName: _currentUserName,
             text: isVideo ? 'Shared a video' : 'Shared a photo',
-            imageUrl: isVideo ? null : url,
-            videoUrl: isVideo ? url : null,
+            imageUrl: isVideo ? null : uploadedUrl,
+            videoUrl: isVideo ? uploadedUrl : null,
             type: isVideo ? MessageType.video : MessageType.image,
             createdAt: DateTime.now(),
           );
@@ -228,7 +237,7 @@ class _ChatScreenState extends State<ChatScreen> {
               senderId: _currentUserId,
               senderName: _currentUserName,
               text: msg.text,
-              imageUrl: url,
+              imageUrl: uploadedUrl,
             );
             await _loadMockMessages();
           }

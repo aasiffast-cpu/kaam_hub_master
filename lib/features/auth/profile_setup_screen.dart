@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/city_location.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/cloud_media_storage_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/location_service.dart';
 
@@ -69,7 +70,18 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       final name = _nameController.text.trim().isEmpty
           ? 'Ahmed Khan'
           : _nameController.text.trim();
-      await widget.authNotifier.updateProfile(name: name, photoUrl: _photoUrl);
+      String? uploadedPhotoUrl = _photoUrl;
+      if (uploadedPhotoUrl != null && uploadedPhotoUrl.isNotEmpty) {
+        final userId = widget.authNotifier.currentUser?.uid ?? 'guest';
+        uploadedPhotoUrl = await CloudMediaStorageService().uploadProfilePhoto(
+          userId: userId,
+          dataUrl: uploadedPhotoUrl,
+        );
+      }
+      await widget.authNotifier.updateProfile(
+        name: name,
+        photoUrl: uploadedPhotoUrl,
+      );
 
       final cityObj = CorridorCities.all.firstWhere(
         (c) => c.name.toLowerCase() == _selectedCity.toLowerCase(),

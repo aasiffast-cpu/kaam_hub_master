@@ -7,6 +7,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/widgets/kaamhub_ui.dart';
 import '../../models/worker_model.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/cloud_media_storage_service.dart';
 import '../../services/firestore_request_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/location_service.dart';
@@ -112,10 +113,32 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
         : '$_selectedSubtask: ${_descController.text.trim()}';
 
     try {
+      final customerId = user?.uid ?? 'cust_guest';
+      final storage = CloudMediaStorageService();
+      final mediaUrls = <String>[];
+      if (_photoUrl != null && _photoUrl!.isNotEmpty) {
+        mediaUrls.add(
+          await storage.uploadRequestMedia(
+            customerId: customerId,
+            mediaDataUrl: _photoUrl!,
+            isVideo: false,
+          ),
+        );
+      }
+      if (_videoUrl != null && _videoUrl!.isNotEmpty) {
+        mediaUrls.add(
+          await storage.uploadRequestMedia(
+            customerId: customerId,
+            mediaDataUrl: _videoUrl!,
+            isVideo: true,
+          ),
+        );
+      }
+
       String requestId;
       if (Firebase.apps.isNotEmpty) {
         final req = await FirestoreRequestService().createRequest(
-          customerId: user?.uid ?? 'cust_guest',
+          customerId: customerId,
           customerName: user?.name ?? 'Ahmed Khan',
           serviceCategory: _selectedCategory,
           description: desc,
@@ -128,11 +151,12 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           isQuoteBased: false,
           workerId: widget.worker?.id,
           workerName: widget.worker?.displayName,
+          photoUrls: mediaUrls,
         );
         requestId = req.id;
       } else {
         final req = await MockRequestService().createRequest(
-          customerId: user?.uid ?? 'cust_guest',
+          customerId: customerId,
           customerName: user?.name ?? 'Ahmed Khan',
           serviceCategory: _selectedCategory,
           description: desc,
@@ -143,6 +167,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
           budgetMin: visitFee,
           budgetMax: visitFee * 2,
           isQuoteBased: false,
+          photoUrls: mediaUrls,
         );
         requestId = req.id;
       }

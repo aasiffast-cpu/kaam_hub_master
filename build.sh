@@ -16,6 +16,11 @@ export PATH="$PATH:`pwd`/flutter/bin"
 echo "Checking Flutter environment..."
 flutter doctor
 
-# Build Flutter Web Release
+# Build Flutter Web Release with Cloudinary dual-storage config
+CLOUDINARY_CLOUD_NAME="${CLOUDINARY_CLOUD_NAME:-csl3fcnb}"
+CLOUDINARY_UPLOAD_PRESET="${CLOUDINARY_UPLOAD_PRESET:-kaam_hub_master}"
+
 echo "Building Flutter Web application..."
-flutter build web --release
+flutter build web --release \
+  --dart-define=CLOUDINARY_CLOUD_NAME="$CLOUDINARY_CLOUD_NAME" \
+  --dart-define=CLOUDINARY_UPLOAD_PRESET="$CLOUDINARY_UPLOAD_PRESET"

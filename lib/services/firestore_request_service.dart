@@ -179,6 +179,7 @@ class FirestoreRequestService {
     bool isQuoteBased = true,
     String? workerId,
     String? workerName,
+    List<String> photoUrls = const [],
   }) async {
     final requestRef = _db.collection(_col).doc();
     final id = requestRef.id;
@@ -198,6 +199,7 @@ class FirestoreRequestService {
       budgetMin: budgetMin,
       budgetMax: budgetMax,
       isQuoteBased: isQuoteBased,
+      photoUrls: photoUrls,
       status: ServiceRequestStatus.requested,
       statusHistory: [
         StatusHistoryEntry(

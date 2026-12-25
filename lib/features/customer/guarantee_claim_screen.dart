@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/widgets/kaamhub_ui.dart';
 import '../../services/auth_notifier.dart';
+import '../../services/cloud_media_storage_service.dart';
 import '../../services/firestore_request_service.dart';
 import '../../services/image_picker_service.dart';
 import '../../services/mock_request_service.dart';
@@ -54,28 +55,39 @@ class _GuaranteeClaimScreenState extends State<GuaranteeClaimScreen> {
         '[$_selectedReason | ${_sameWorker ? "Same worker" : "Another worker"}] ${_issueController.text.trim().isEmpty ? "Issue recurred within 7-day guarantee window." : _issueController.text.trim()}';
 
     try {
+      final actorId = user?.uid ?? 'cust_guest';
+      String finalReason = reasonText;
+      if (_proofUrl != null && _proofUrl!.isNotEmpty) {
+        final uploadedProof = await CloudMediaStorageService().uploadClaimProof(
+          requestId: widget.requestId ?? 'claim_${DateTime.now().millisecondsSinceEpoch}',
+          actorId: actorId,
+          mediaDataUrl: _proofUrl!,
+        );
+        finalReason = '$reasonText | Proof: $uploadedProof';
+      }
+
       if (widget.requestId != null && widget.requestId!.isNotEmpty) {
         if (Firebase.apps.isNotEmpty) {
           await FirestoreRequestService().disputeRequest(
             requestId: widget.requestId!,
-            actorId: user?.uid ?? 'cust_guest',
-            reason: reasonText,
+            actorId: actorId,
+            reason: finalReason,
           );
         } else {
           await MockRequestService().disputeRequest(
             requestId: widget.requestId!,
-            actorId: user?.uid ?? 'cust_guest',
-            reason: reasonText,
+            actorId: actorId,
+            reason: finalReason,
           );
         }
       }
       await MockReportService().submitReport(
-        reporterId: user?.uid ?? 'cust_guest',
+        reporterId: actorId,
         reporterName: user?.name ?? 'Customer',
         reportedUserId: widget.workerName ?? 'worker',
         reportedUserName: widget.workerName ?? 'Service Worker',
         reason: _selectedReason,
-        details: reasonText,
+        details: finalReason,
         requestId: widget.requestId,
       );
 
